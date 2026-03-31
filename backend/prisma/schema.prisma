@@ -1,0 +1,142 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider             = "prisma-client-py"
+  interface            = "asyncio"
+  recursive_type_depth = 5
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum ScheduleStatus {
+  PROCESSING
+  COMPLETE
+  FAILED
+}
+
+enum ScheduleResult {
+  FEASIBLE
+  INFEASIBLE
+  UNKNOWN
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  title        String?
+  firstName    String   @map("first_name")
+  lastName     String   @map("last_name")
+  department   String?
+  program      String?
+  role         Role     @default(USER)
+  avatarUrl    String?  @map("avatar_url")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  schedules           Schedule[]
+  rooms               Room[]
+  passwordResetTokens PasswordResetToken[]
+  refreshTokens       RefreshToken[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_reset_tokens")
+}
+
+model Schedule {
+  id               String         @id @default(cuid())
+  name             String
+  status           ScheduleStatus @default(PROCESSING)
+  result           ScheduleResult @default(UNKNOWN)
+  solverStatus     String?        @map("solver_status") // OPTIMAL, FEASIBLE, INFEASIBLE, MODEL_INVALID, UNKNOWN
+  filePath         String?        @map("file_path")
+  objective        String?
+  department       String?        // which department can view this schedule
+  published        Boolean        @default(false) @map("published") // admin must publish before users can see
+  startedAt        DateTime?      @map("started_at")   // when solver began
+  completedAt      DateTime?      @map("completed_at") // when solver finished
+  solveTimeSeconds Float?         @map("solve_time_seconds") // total wall-clock solve time
+  errorMessage     String?        @map("error_message")     // exception details when solver fails
+  createdById      String         @map("created_by_id")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  createdBy       User            @relation(fields: [createdById], references: [id])
+  scheduleEntries ScheduleEntry[]
+
+  @@map("schedules")
+}
+
+model Room {
+  id           String   @id @default(cuid())
+  buildingName String   @map("building_name")
+  building     String
+  roomNo       String   @map("room_no")
+  capacity     Int
+  createdById  String   @map("created_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@unique([building, roomNo, createdById])
+  @@map("rooms")
+}
+
+model ScheduleEntry {
+  id              String  @id @default(cuid())
+  scheduleId      String  @map("schedule_id")
+  courseId        String  @map("course_id")
+  section         Int
+  type            String  // "L" (Lecture) or "P" (Practical/Lab)
+  subjectNameThai String  @map("subject_name_thai")
+  subjectNameEng  String  @map("subject_name_eng")
+  teacherName     String  @map("teacher_name")
+  department      String
+  program         String?
+  year            String?
+  credit          Int?
+  lps             String? // e.g. "3-0-6"
+  subjectGroup    String? @map("subject_group")
+  pairGroup       String? @map("pair_group")
+  day             String
+  time            String
+  building        String
+  room            String
+
+  schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@index([scheduleId])
+  @@index([courseId])
+  @@map("schedule_entries")
+}

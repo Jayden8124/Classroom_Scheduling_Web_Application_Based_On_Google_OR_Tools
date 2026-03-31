@@ -1,0 +1,15 @@
+รหัสวิชา,ชื่อวิชาภาษาอังกฤษ,สาขาวิชา,ประเภทวิชา,ห้องเรียน,ชื่ออาคาร,อาคาร (SC code),จำนวนที่นั่งที่ต้องการ
+05366002,PHYSICS AND APPLICATIONS LABORATORY 1,ฟิสิกส์อุตสาหกรรม,ปฏิบัติ,Lab Phys.,พระเทพฯ,EXT,120
+05366027,DIGITAL ELECTRONICS LABORATORY,ฟิสิกส์อุตสาหกรรม,ปฏิบัติ,Lab Physics,อาคารจุฬาภรณวลัยลักษณ์ 1 (จภ.1),SC04,60
+05106063,ANALYTICAL CHEMISTRY AND INSTRUMENTATION LABORATORY,เคมีอุตสาหกรรม,ปฏิบัติ,Lab เคมี,อาคารวิทยาศาสตร์ 2 (เรียนรวม),SC02,70
+05136207,ANALYTICAL CHEMISTRY AND INSTRUMENTATION LABORATORY,เทคโนโลยีสิ่งแวดล้อมและการจัดการอย่างยั่งยืน,ปฏิบัติ,Lab เคมี,อาคารวิทยาศาสตร์ 2 (เรียนรวม),SC02,100
+05306004,GENERAL PHYSICS LABORATORY,เคมีอุตสาหกรรม,ปฏิบัติ,Lab. Phy.,อาคารพระจอมเกล้า (พระจอมเกล้า ฯ),SC08,50
+05366036,MICROCONTROLLER AND INTERFACING,ฟิสิกส์อุตสาหกรรม,ทฤษฎี,Lab. Phy.,อาคารพระจอมเกล้า (พระจอมเกล้า ฯ),SC08,30
+05366039,INTERMEDIATE PHYSICS LABORATORY 1,ฟิสิกส์อุตสาหกรรม,ปฏิบัติ,Lab. Phy.,อาคารพระจอมเกล้า (พระจอมเกล้า ฯ),SC08,50
+05366041,INDUSTRIAL PHYSICS LABORATORY 1,ฟิสิกส์อุตสาหกรรม,ปฏิบัติ,Lab. Phy.,อาคารพระจอมเกล้า (พระจอมเกล้า ฯ),SC08,50
+05106400,MATERIAL CHARACTERIZATION AND TESTING LABORATORY,เคมีอุตสาหกรรม,ปฏิบัติ,shop พอลิเมอร์,อาคารพอลิเมอร์,SC03,60
+05106059,PHYSICAL CHEMISTRY LABORATORY,เคมีอุตสาหกรรม,ปฏิบัติ,ปฏิบัติการเคมีเชิงฟิสิกส์,อาคารพระจอมเกล้า (พระจอมเกล้า ฯ),SC08,50
+05506003,PROGRAMMING  FUNDAMENTALS,วิทยาการคอมพิวเตอร์,ปฏิบัติ,211,อาคารจุฬาภรณวลัยลักษณ์ 2 (จภ.2),SC06,80
+05506005,COMPUTER SCIENCE,วิทยาการคอมพิวเตอร์,ปฏิบัติ,211,อาคารจุฬาภรณวลัยลักษณ์ 2 (จภ.2),SC06,80
+05506232,MATHEMATICS FOR COMPUTER SCIENCE,วิทยาการคอมพิวเตอร์,ปฏิบัติ,211,อาคารจุฬาภรณวลัยลักษณ์ 2 (จภ.2),SC06,70
+05506237,PROGRAMMING LANGUAGE CONCEPTS AND PARADIGMS,วิทยาการคอมพิวเตอร์,ปฏิบัติ,211,อาคารจุฬาภรณวลัยลักษณ์ 2 (จภ.2),SC06,60

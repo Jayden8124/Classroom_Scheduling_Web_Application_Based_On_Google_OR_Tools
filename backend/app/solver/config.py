@@ -1,0 +1,84 @@
+from dataclasses import dataclass, field
+from typing import Optional, Set
+import os
+
+
+@dataclass
+class AppConfig:
+    # Paths
+    project_root: str
+    data_dir: str
+    courses_file: str
+    rooms_file: str
+
+    # Loader behavior
+    interactive_exclusions: bool = True
+    exclude_course_codes: Set[str] = field(default_factory=set)
+
+    # Time-only activity IDs (need time slot but no room)
+    time_only_activity_ids: Set[str] = field(default_factory=set)
+
+    # Solver behavior
+    max_time_in_seconds: float = 600.0
+    num_search_workers: int = 8
+    log_search_progress: bool = True
+    relative_gap_limit: float = 0.03
+
+    # Objective weights (default / balanced profile).
+    # Priority order:
+    #   1. cross_teaching  — cross-taught sections must share the same day
+    #   2. split_same_day  — sub-sessions of a split component stay on one day
+    #   3. same_room       — same course/type uses a consistent room across sections
+    #   4. day_balance     — activities spread evenly across the week
+    #   1. cohort_clash    — required courses for same cohort must not overlap (soft)
+    #   2. cross_teaching  — cross-taught sections prefer same day
+    #   3. split_same_day  — split components prefer same day
+    #   4. same_room       — same course uses same room across sections
+    #   5. day_balance     — activities spread across the week
+    #   6. day_compact     — compact schedule within each day (minimise intra-day gaps)
+    #   7. teacher_idle    — minimise teacher idle gaps per day
+    #   8. over_capacity   — soft penalty for overflow (mild; hard cap removed)
+    #      room_balance    — even room utilisation (low when not chosen as objective)
+    #   -  capacity_waste  — tiebreaker only
+    weight_cohort_clash: int = 500     # Rank 1  — highest; required courses must not overlap
+    weight_over_capacity: int = 10     # Rank 8  — mild; slight overflow is acceptable
+    weight_cross_teaching: int = 200   # Rank 2  — cross-taught sections prefer same day
+    weight_split_same_day: int = 150   # Rank 3  — split components prefer same day
+    weight_same_room: int = 100        # Rank 4  — same course uses same room across sections
+    weight_room_balance: int = 10      # Rank 9  — low when not chosen as objective
+    weight_day_balance: int = 60       # Rank 5  — activities spread across the week
+    weight_teacher_idle: int = 20      # Rank 7  — minimise teacher idle gaps per day
+    weight_day_compact: int = 40       # Rank 6  — compact schedule within each day
+    weight_capacity_waste: int = 1     # Tiebreaker — avoid over-sized rooms
+
+    # Soft capacity overflow threshold
+    # Rooms where overflow > max(abs_limit, floor(capacity * ratio)) receive a 2× penalty.
+    # (Previously this was a hard-forbid at 15%; now fully soft at 10%.)
+    capacity_soft_overflow_abs: int = 10
+    capacity_soft_overflow_ratio: float = 0.10
+    # Soft penalty normalisation scale (percent-like integer)
+    capacity_penalty_scale: int = 100
+
+    # Optional test flags
+    enable_room_sampling_in_main: bool = False
+    sampled_room_count: int = 20
+    sampled_room_seed: int = 42
+
+
+class ConfigSingleton:
+    _instance: Optional[AppConfig] = None
+
+    @classmethod
+    def get(cls) -> AppConfig:
+        if cls._instance is None:
+            project_root = os.path.abspath(
+                os.path.join(os.path.dirname(__file__), "..")
+            )
+            data_dir = os.path.join(project_root, "data")
+            cls._instance = AppConfig(
+                project_root=project_root,
+                data_dir=data_dir,
+                courses_file="Comsci_Test.csv",
+                rooms_file="Room.csv",
+            )
+        return cls._instance

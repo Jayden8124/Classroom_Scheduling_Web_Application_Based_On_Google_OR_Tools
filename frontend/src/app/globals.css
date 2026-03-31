@@ -1,0 +1,65 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    @apply font-sans text-gray-900 antialiased;
+  }
+}
+
+@layer components {
+  /* Primary orange button — #1 press feedback */
+  .btn-primary {
+    @apply bg-accent-400 hover:bg-accent-500 text-white font-semibold py-3 px-6 rounded-xl
+           transition-all duration-200
+           active:scale-95
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
+  }
+
+  /* Green action button — #1 press feedback */
+  .btn-success {
+    @apply bg-success hover:bg-green-600 text-white font-semibold py-3 px-6 rounded-xl
+           transition-all duration-200
+           active:scale-95
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
+  }
+
+  /* Input field — #2 focus glow */
+  .input-field {
+    @apply w-full bg-gray-100 border border-transparent rounded-xl px-4 py-3
+           text-gray-900 placeholder-gray-400
+           focus:outline-none focus:border-primary-500 focus:bg-white
+           focus:shadow-[0_0_0_3px_rgba(255,87,34,0.12)]
+           transition-all duration-200;
+  }
+
+  /* Card — #3 hover lift */
+  .card {
+    @apply bg-white rounded-2xl shadow-sm transition-shadow duration-200;
+  }
+}
+
+/* #4 Page / section fade-in  |  #5 Table row stagger */
+@layer utilities {
+  @keyframes fadeInUp {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .animate-fade-in {
+    animation: fadeInUp 0.35s ease-out both;
+  }
+}
