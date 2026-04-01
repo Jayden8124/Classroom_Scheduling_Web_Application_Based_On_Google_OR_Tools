@@ -42,6 +42,7 @@ model User {
 
   schedules           Schedule[]
   rooms               Room[]
+  buildings           Building[]
   passwordResetTokens PasswordResetToken[]
   refreshTokens       RefreshToken[]
 
@@ -57,6 +58,7 @@ model RefreshToken {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId, expiresAt])
   @@map("refresh_tokens")
 }
 
@@ -70,6 +72,7 @@ model PasswordResetToken {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
   @@map("password_reset_tokens")
 }
 
@@ -87,29 +90,46 @@ model Schedule {
   completedAt      DateTime?      @map("completed_at") // when solver finished
   solveTimeSeconds Float?         @map("solve_time_seconds") // total wall-clock solve time
   errorMessage     String?        @map("error_message")     // exception details when solver fails
-  createdById      String         @map("created_by_id")
+  createdById      String?        @map("created_by_id") // nullable: SET NULL when creator is deleted
   createdAt        DateTime       @default(now()) @map("created_at")
   updatedAt        DateTime       @updatedAt @map("updated_at")
 
-  createdBy       User            @relation(fields: [createdById], references: [id])
+  createdBy       User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
   scheduleEntries ScheduleEntry[]
 
+  @@index([createdById, createdAt])
+  @@index([published, createdAt])
   @@map("schedules")
 }
 
+model Building {
+  id          String   @id @default(cuid())
+  code        String   // e.g. "SC08"
+  name        String   // e.g. "Science Building"
+  createdById String   @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  createdBy User   @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  rooms     Room[]
+
+  @@unique([code, createdById])
+  @@map("buildings")
+}
+
 model Room {
-  id           String   @id @default(cuid())
-  buildingName String   @map("building_name")
-  building     String
-  roomNo       String   @map("room_no")
-  capacity     Int
-  createdById  String   @map("created_by_id")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  id          String   @id @default(cuid())
+  buildingId  String   @map("building_id")
+  roomNo      String   @map("room_no")
+  capacity    Int
+  createdById String   @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
-  createdBy User @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  building  Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  createdBy User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
 
-  @@unique([building, roomNo, createdById])
+  @@unique([buildingId, roomNo, createdById])
   @@map("rooms")
 }
 
@@ -119,7 +139,6 @@ model ScheduleEntry {
   courseId        String  @map("course_id")
   section         Int
   type            String  // "L" (Lecture) or "P" (Practical/Lab)
-  subjectNameThai String  @map("subject_name_thai")
   subjectNameEng  String  @map("subject_name_eng")
   teacherName     String  @map("teacher_name")
   department      String
@@ -131,12 +150,14 @@ model ScheduleEntry {
   pairGroup       String? @map("pair_group")
   day             String
   time            String
-  building        String
-  room            String
+  building        String  // intentional snapshot: solver output string (e.g. "SC08")
+  room            String  // intentional snapshot: room number or "Standing"/"Time Only"/"Unscheduled"
 
   schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
 
   @@index([scheduleId])
   @@index([courseId])
+  @@index([scheduleId, day])
+  @@index([scheduleId, department])
   @@map("schedule_entries")
 }

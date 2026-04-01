@@ -105,7 +105,6 @@ async def get_schedule(
                 "course_id": e.courseId,
                 "section": e.section,
                 "type": e.type,
-                "subject_name_thai": e.subjectNameThai,
                 "subject_name_eng": e.subjectNameEng,
                 "teacher_name": e.teacherName,
                 "department": e.department,
@@ -224,9 +223,13 @@ async def auto_map(
 
     # Fetch user's rooms from DB for room matching
     where = {"createdById": current_user.id}
-    db_rooms = await db.room.find_many(where=where, order=[{"building": "asc"}, {"roomNo": "asc"}])
+    db_rooms = await db.room.find_many(
+        where=where,
+        include={"building": True},
+        order=[{"roomNo": "asc"}],
+    )
     rooms_list = [
-        {"building": r.building, "room_no": r.roomNo, "capacity": r.capacity}
+        {"building": r.building.code, "room_no": r.roomNo, "capacity": r.capacity}
         for r in db_rooms
     ]
 

@@ -78,7 +78,6 @@ class TimetableValidator:
     Constraints checked:
       H1  room_no_overlap       — no two activities share the same room at the same time
       H2  teacher_no_overlap    — no teacher teaches two overlapping activities
-      H3  course_self_collision — L and P activities of the same course do not overlap
       H4  student_cohort_clash  — required courses for the same (Year, Program) do not overlap
       H5  day_bound             — each activity stays within one day
       H7  course_completion     — no activity with Room_ID == "Unassigned"
@@ -108,7 +107,6 @@ class TimetableValidator:
         checks = [
             ("H1 room_no_overlap",       self._check_room_no_overlap),
             ("H2 teacher_no_overlap",    self._check_teacher_no_overlap),
-            ("H3 course_self_collision", self._check_course_self_collision),
             ("H4 student_cohort_clash",  self._check_student_cohort_clash),
             ("H5 day_bound",             self._check_day_bound),
             ("H7 course_completion",     self._check_course_completion),
@@ -233,32 +231,6 @@ class TimetableValidator:
         if conflicts:
             return Violation("H2 teacher_no_overlap", "ERROR",
                              f"{len(conflicts)} teacher overlap(s) found.", conflicts)
-        return None
-
-    def _check_course_self_collision(self) -> Violation | None:
-        """H3: Activities of the same course (same Course_ID) do not overlap."""
-        df = self.df
-        scheduled = df[df["Start_Slot"] >= 0].copy()
-
-        conflicts = []
-        for course_id, grp in scheduled.groupby("Course_ID"):
-            rows = grp.sort_values("Start_Slot").to_dict("records")
-            for i in range(len(rows)):
-                for j in range(i + 1, len(rows)):
-                    a, b = rows[i], rows[j]
-                    if b["Start_Slot"] >= a["End_Slot"]:
-                        break
-                    if self._overlaps(a["Start_Slot"], a["End_Slot"],
-                                      b["Start_Slot"], b["End_Slot"]):
-                        conflicts.append(
-                            f"Course {course_id}: act {a.get('Activity_ID','')} "
-                            f"[{a['Start_Slot']},{a['End_Slot']}) ∩ "
-                            f"act {b.get('Activity_ID','')} [{b['Start_Slot']},{b['End_Slot']})"
-                        )
-
-        if conflicts:
-            return Violation("H3 course_self_collision", "ERROR",
-                             f"{len(conflicts)} self-collision(s) found.", conflicts)
         return None
 
     def _check_student_cohort_clash(self) -> Violation | None:

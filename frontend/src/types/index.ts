@@ -73,7 +73,6 @@ export interface ScheduleEntry {
   lps: string | null;
   subject_group: string | null;
   pair_group: string | null;
-  subject_name_thai: string;
   subject_name_eng: string;
   teacher_name: string;
   department: string;

@@ -6,48 +6,82 @@ from fastapi import HTTPException
 from prisma import Prisma
 
 
+async def _get_or_create_building(code: str, name: str, user_id: str, db: Prisma):
+    """Find an existing building by (code, createdById) or create a new one.
+    If found with a different name, update the name in-place (affects all rooms in that building).
+    """
+    building = await db.building.find_unique(
+        where={"code_createdById": {"code": code, "createdById": user_id}}
+    )
+    if building:
+        if building.name != name:
+            building = await db.building.update(
+                where={"id": building.id}, data={"name": name}
+            )
+        return building
+    return await db.building.create(
+        data={"code": code, "name": name, "createdById": user_id}
+    )
+
+
 async def list_rooms(db: Prisma, user_id: str):
     return await db.room.find_many(
         where={"createdById": user_id},
-        order=[{"building": "asc"}, {"roomNo": "asc"}],
+        include={"building": True},
+        order=[{"roomNo": "asc"}],
     )
 
 
 async def create_room(
     building_name: str, building: str, room_no: str, capacity: int, user_id: str, db: Prisma
 ):
+    bldg = await _get_or_create_building(building, building_name, user_id, db)
     existing = await db.room.find_unique(
-        where={"building_roomNo_createdById": {"building": building, "roomNo": room_no, "createdById": user_id}}
+        where={"buildingId_roomNo_createdById": {
+            "buildingId": bldg.id, "roomNo": room_no, "createdById": user_id
+        }}
     )
     if existing:
         raise HTTPException(status_code=409, detail="Room already exists")
     return await db.room.create(
         data={
-            "buildingName": building_name,
-            "building": building,
+            "buildingId": bldg.id,
             "roomNo": room_no,
             "capacity": capacity,
             "createdById": user_id,
-        }
+        },
+        include={"building": True},
     )
 
 
 async def update_room(room_id: str, data: dict, user_id: str, db: Prisma):
-    room = await db.room.find_unique(where={"id": room_id})
+    room = await db.room.find_unique(
+        where={"id": room_id},
+        include={"building": True},
+    )
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
     if room.createdById != user_id:
         raise HTTPException(status_code=403, detail="Access denied")
+
     update_data = {}
-    if data.get("building_name") is not None:
-        update_data["buildingName"] = data["building_name"]
-    if data.get("building") is not None:
-        update_data["building"] = data["building"]
+
+    if "building" in data or "building_name" in data:
+        new_code = data.get("building") or room.building.code
+        new_name = data.get("building_name") or room.building.name
+        bldg = await _get_or_create_building(new_code, new_name, user_id, db)
+        update_data["buildingId"] = bldg.id
+
     if data.get("room_no") is not None:
         update_data["roomNo"] = data["room_no"]
     if data.get("capacity") is not None:
         update_data["capacity"] = data["capacity"]
-    return await db.room.update(where={"id": room_id}, data=update_data)
+
+    return await db.room.update(
+        where={"id": room_id},
+        data=update_data,
+        include={"building": True},
+    )
 
 
 async def delete_room(room_id: str, user_id: str, db: Prisma):
@@ -85,8 +119,9 @@ async def upload_rooms(contents: bytes, filename: str, user_id: str, db: Prisma)
             detail=f"Missing columns: {', '.join(missing)}. Expected: ชื่ออาคาร, อาคาร, ห้อง, จำนวนที่นั่ง",
         )
 
-    # Delete all existing rooms for this user before importing new ones
+    # Delete all existing rooms and buildings for this user (clean slate import)
     await db.room.delete_many(where={"createdById": user_id})
+    await db.building.delete_many(where={"createdById": user_id})
 
     count = 0
     for _, row in df.iterrows():
@@ -101,22 +136,22 @@ async def upload_rooms(contents: bytes, filename: str, user_id: str, db: Prisma)
         if not building or not room_no:
             continue
 
+        bldg = await _get_or_create_building(building, building_name, user_id, db)
+
         await db.room.upsert(
-            where={"building_roomNo_createdById": {
-                "building": building,
+            where={"buildingId_roomNo_createdById": {
+                "buildingId": bldg.id,
                 "roomNo": room_no,
                 "createdById": user_id,
             }},
             data={
                 "create": {
-                    "buildingName": building_name,
-                    "building": building,
+                    "buildingId": bldg.id,
                     "roomNo": room_no,
                     "capacity": capacity,
                     "createdById": user_id,
                 },
                 "update": {
-                    "buildingName": building_name,
                     "capacity": capacity,
                 },
             },

@@ -85,7 +85,9 @@ export default function RoomsPage() {
     e.target.value = "";
     const missing = await validateRoomCsvHeaders(file);
     if (missing.length > 0) {
-      toast.error(`Missing required columns: ${missing.join(", ")}`, { duration: 6000 });
+      toast.error(`Missing required columns: ${missing.join(", ")}`, {
+        duration: 6000,
+      });
       return;
     }
     setUploading(true);
@@ -188,7 +190,9 @@ export default function RoomsPage() {
       <main className="flex-1 p-8 max-w-5xl mx-auto w-full">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Room Management</h1>
+            <h1 className="text-2xl font-bold text-gray-900">
+              Room Management
+            </h1>
             <p className="text-sm text-gray-500 mt-1">
               {rooms.length} room{rooms.length !== 1 ? "s" : ""} total
             </p>
@@ -232,7 +236,7 @@ export default function RoomsPage() {
           ) : (
             <table className="w-full text-sm text-center">
               <thead>
-                <tr className="border-b border-gray-100 bg-gray-50 text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                <tr className="border-b border-gray-100 bg-blue-50 text-xs font-semibold text-gray-700 uppercase tracking-wide">
                   <th className="px-5 py-3 text-center">#</th>
                   <th className="px-5 py-3 text-center">Building Name</th>
                   <th className="px-5 py-3 text-center">Code</th>
@@ -319,8 +323,8 @@ export default function RoomsPage() {
                       colSpan={6}
                       className="px-5 py-12 text-center text-gray-400 text-sm"
                     >
-                      No rooms yet. Click &quot;Upload CSV&quot; to import rooms or &quot;Add
-                      Room&quot; to add manually.
+                      No rooms yet. Click &quot;Upload CSV&quot; to import rooms
+                      or &quot;Add Room&quot; to add manually.
                     </td>
                   </tr>
                 ) : (

@@ -68,10 +68,7 @@ function extractAllDepts(teacherName: string): string[] {
 function exportCSV(entries: ScheduleEntry[], name: string) {
   const csvText = (value: string | null | undefined) =>
     `"${String(value ?? "").replace(/"/g, '""')}"`;
-  const displayVenue = (
-    entry: ScheduleEntry,
-    field: "building" | "room",
-  ) => {
+  const displayVenue = (entry: ScheduleEntry, field: "building" | "room") => {
     if (isTimeOnlyOrStanding(entry)) return "-";
     const raw = field === "building" ? entry.building : entry.room;
     return raw?.trim() || "-";
@@ -126,16 +123,28 @@ function exportCSV(entries: ScheduleEntry[], name: string) {
 
 // Helper: check if entry is Time Only or Standing
 function isTimeOnlyOrStanding(e: ScheduleEntry): boolean {
-  const room = String(e.room || "").trim().toLowerCase();
-  const building = String(e.building || "").trim().toLowerCase();
-  if (room === "time only" || room === "standing" || room === "unscheduled") return true;
-  if (building === "time only" || building === "standing" || building === "unscheduled") return true;
+  const room = String(e.room || "")
+    .trim()
+    .toLowerCase();
+  const building = String(e.building || "")
+    .trim()
+    .toLowerCase();
+  if (room === "time only" || room === "standing" || room === "unscheduled")
+    return true;
+  if (
+    building === "time only" ||
+    building === "standing" ||
+    building === "unscheduled"
+  )
+    return true;
   if (room === "online" || building === "online") return true;
   return !room && !building;
 }
 
 function isUnscheduled(e: ScheduleEntry): boolean {
-  const room = String(e.room || "").trim().toLowerCase();
+  const room = String(e.room || "")
+    .trim()
+    .toLowerCase();
   return room === "unscheduled";
 }
 
@@ -241,13 +250,17 @@ function Colgroup({
 function TableHead({
   showDept,
   showProgram,
+  color = "bg-gray-50",
 }: {
   showDept: boolean;
   showProgram: boolean;
+  color?: string;
 }) {
   return (
     <thead>
-      <tr className="border-b border-gray-100 bg-gray-50 text-xs font-semibold text-gray-500 uppercase tracking-wide">
+      <tr
+        className={`border-b border-gray-100 ${color} text-xs font-semibold text-gray-700 uppercase tracking-wide`}
+      >
         <th className="px-3 py-3 text-center">#</th>
         {showDept && <th className="px-3 py-3 text-center">Department</th>}
         {showProgram && <th className="px-3 py-3 text-center">Program</th>}
@@ -382,20 +395,32 @@ function EntryRows({
             </td>
             {/* Building — show dash for Time Only / Standing */}
             <td className="px-3 py-3 font-mono text-xs text-gray-600 whitespace-nowrap text-center">
-              {isSpecial ? "—" : (e.building || "—")}
+              {isSpecial ? "—" : e.building || "—"}
             </td>
             {/* Room — show badge for Time Only / Standing / Unscheduled */}
             <td className="px-3 py-3 font-mono text-xs text-gray-600 text-center">
               {isSpecial ? (
-                <span className={cn(
-                  "inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold",
-                  e.room === "Standing" && "bg-amber-100 text-amber-700 border border-amber-200",
-                  e.room === "Unscheduled" && "bg-red-100 text-red-700 border border-red-200",
-                  e.room !== "Standing" && e.room !== "Unscheduled" && "bg-violet-100 text-violet-700 border border-violet-200",
-                )}>
-                  {e.room === "Standing" ? "Standing" : e.room === "Unscheduled" ? "Unscheduled" : "Time Only"}
+                <span
+                  className={cn(
+                    "inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold",
+                    e.room === "Standing" &&
+                      "bg-amber-100 text-amber-700 border border-amber-200",
+                    e.room === "Unscheduled" &&
+                      "bg-red-100 text-red-700 border border-red-200",
+                    e.room !== "Standing" &&
+                      e.room !== "Unscheduled" &&
+                      "bg-violet-100 text-violet-700 border border-violet-200",
+                  )}
+                >
+                  {e.room === "Standing"
+                    ? "Standing"
+                    : e.room === "Unscheduled"
+                      ? "Unscheduled"
+                      : "Time Only"}
                 </span>
-              ) : (e.room || "—")}
+              ) : (
+                e.room || "—"
+              )}
             </td>
           </tr>
         );
@@ -493,7 +518,11 @@ function SectionTable({
       <div className="overflow-x-auto">
         <table className={HISTORY_TABLE_CLASS}>
           <Colgroup showDept={showDept} showProgram={showProgram} />
-          <TableHead showDept={showDept} showProgram={showProgram} />
+          <TableHead
+            showDept={showDept}
+            showProgram={showProgram}
+            color={headerColor}
+          />
           <tbody className="divide-y divide-gray-50">
             {entries.length === 0 ? (
               <tr>
@@ -637,8 +666,12 @@ function RoomDetailModal({
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[80vh] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
           <div>
-            <h2 className="font-bold text-gray-800">{building} — {room}</h2>
-            <p className="text-xs text-gray-400 mt-0.5">{entries.length} total usages across {days.length} days</p>
+            <h2 className="font-bold text-gray-800">
+              {building} — {room}
+            </h2>
+            <p className="text-xs text-gray-400 mt-0.5">
+              {entries.length} total usages across {days.length} days
+            </p>
           </div>
           <button
             onClick={onClose}
@@ -651,14 +684,24 @@ function RoomDetailModal({
         <div className="overflow-y-auto flex-1 px-6 py-4 space-y-4">
           {days.map((day) => {
             const dayEntries = byDay[day];
-            const dayCls = DAY_BADGE[day] ?? "bg-gray-100 text-gray-700 border border-gray-200";
+            const dayCls =
+              DAY_BADGE[day] ??
+              "bg-gray-100 text-gray-700 border border-gray-200";
             return (
               <div key={day}>
                 <div className="flex items-center gap-2 mb-2">
-                  <span className={cn("inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap", dayCls)}>
+                  <span
+                    className={cn(
+                      "inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap",
+                      dayCls,
+                    )}
+                  >
                     {day}
                   </span>
-                  <span className="text-xs text-gray-500">{dayEntries.length} {dayEntries.length === 1 ? "usage" : "usages"}</span>
+                  <span className="text-xs text-gray-500">
+                    {dayEntries.length}{" "}
+                    {dayEntries.length === 1 ? "usage" : "usages"}
+                  </span>
                 </div>
                 <div className="overflow-x-auto rounded-lg border border-gray-200">
                   <table className="w-full text-xs">
@@ -676,15 +719,30 @@ function RoomDetailModal({
                         .sort((a, b) => a.time.localeCompare(b.time))
                         .map((e, i) => (
                           <tr key={i} className="hover:bg-gray-50">
-                            <td className="px-3 py-2 text-center font-mono text-gray-600">{e.time}</td>
-                            <td className="px-3 py-2 text-center font-mono text-gray-600">{courseCode(e.course_id)}</td>
-                            <td className="px-3 py-2 text-left text-gray-700">{e.subject_name_eng}</td>
+                            <td className="px-3 py-2 text-center font-mono text-gray-600">
+                              {e.time}
+                            </td>
+                            <td className="px-3 py-2 text-center font-mono text-gray-600">
+                              {courseCode(e.course_id)}
+                            </td>
+                            <td className="px-3 py-2 text-left text-gray-700">
+                              {e.subject_name_eng}
+                            </td>
                             <td className="px-3 py-2 text-center">
-                              <span className={cn("px-1.5 py-0.5 rounded text-[10px] font-semibold", e.type === "P" ? "bg-orange-100 text-orange-700" : "bg-blue-100 text-blue-700")}>
+                              <span
+                                className={cn(
+                                  "px-1.5 py-0.5 rounded text-[10px] font-semibold",
+                                  e.type === "P"
+                                    ? "bg-orange-100 text-orange-700"
+                                    : "bg-blue-100 text-blue-700",
+                                )}
+                              >
                                 {e.type === "P" ? "Lab" : "Lec"}
                               </span>
                             </td>
-                            <td className="px-3 py-2 text-center font-mono text-gray-600">{e.section}</td>
+                            <td className="px-3 py-2 text-center font-mono text-gray-600">
+                              {e.section}
+                            </td>
                           </tr>
                         ))}
                     </tbody>
@@ -730,7 +788,10 @@ export default function ScheduleDetailPage() {
     "day",
   );
   // Room detail modal
-  const [roomDetail, setRoomDetail] = useState<{ building: string; room: string } | null>(null);
+  const [roomDetail, setRoomDetail] = useState<{
+    building: string;
+    room: string;
+  } | null>(null);
 
   // Elapsed time ticker for PROCESSING status
   const [elapsed, setElapsed] = useState(0);
@@ -804,15 +865,33 @@ export default function ScheduleDetailPage() {
               <tbody>
                 {[...Array(8)].map((_, i) => (
                   <tr key={i} className="border-b border-gray-50">
-                    <td className="px-3 py-3"><div className="h-4 w-4 bg-gray-100 rounded animate-pulse" /></td>
-                    <td className="px-3 py-3"><div className="h-4 w-24 bg-gray-100 rounded animate-pulse" /></td>
-                    <td className="px-3 py-3"><div className="h-4 w-40 bg-gray-100 rounded animate-pulse" /></td>
-                    <td className="px-3 py-3"><div className="h-5 w-14 bg-gray-100 rounded animate-pulse" /></td>
-                    <td className="px-3 py-3"><div className="h-4 w-8 bg-gray-100 rounded animate-pulse" /></td>
-                    <td className="px-3 py-3"><div className="h-5 w-16 bg-gray-100 rounded animate-pulse" /></td>
-                    <td className="px-3 py-3"><div className="h-4 w-20 bg-gray-100 rounded animate-pulse" /></td>
-                    <td className="px-3 py-3"><div className="h-4 w-10 bg-gray-100 rounded animate-pulse" /></td>
-                    <td className="px-3 py-3"><div className="h-4 w-12 bg-gray-100 rounded animate-pulse" /></td>
+                    <td className="px-3 py-3">
+                      <div className="h-4 w-4 bg-gray-100 rounded animate-pulse" />
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="h-4 w-24 bg-gray-100 rounded animate-pulse" />
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="h-4 w-40 bg-gray-100 rounded animate-pulse" />
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="h-5 w-14 bg-gray-100 rounded animate-pulse" />
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="h-4 w-8 bg-gray-100 rounded animate-pulse" />
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="h-5 w-16 bg-gray-100 rounded animate-pulse" />
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="h-4 w-20 bg-gray-100 rounded animate-pulse" />
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="h-4 w-10 bg-gray-100 rounded animate-pulse" />
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="h-4 w-12 bg-gray-100 rounded animate-pulse" />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -854,7 +933,13 @@ export default function ScheduleDetailPage() {
 
   const roomUsageMap: Record<
     string,
-    { building: string; room: string; count: number; days: Set<string>; dayCount: Record<string, number> }
+    {
+      building: string;
+      room: string;
+      count: number;
+      days: Set<string>;
+      dayCount: Record<string, number>;
+    }
   > = {};
   for (const e of roomEntries) {
     const key = `${e.building}||${e.room}`;
@@ -869,7 +954,8 @@ export default function ScheduleDetailPage() {
     roomUsageMap[key].count++;
     if (e.day) {
       roomUsageMap[key].days.add(e.day);
-      roomUsageMap[key].dayCount[e.day] = (roomUsageMap[key].dayCount[e.day] || 0) + 1;
+      roomUsageMap[key].dayCount[e.day] =
+        (roomUsageMap[key].dayCount[e.day] || 0) + 1;
     }
   }
   const roomUsage = Object.values(roomUsageMap)
@@ -941,8 +1027,16 @@ export default function ScheduleDetailPage() {
   const filteredByCourse = applySearch(entriesByCourse, searchByCourse);
 
   const entriesBySchedule = [...scheduledEntries].sort((a, b) => {
-    const dayDiff = DAYS_ORDER.indexOf(a.day) - DAYS_ORDER.indexOf(b.day);
-    return dayDiff !== 0 ? dayDiff : a.time.localeCompare(b.time);
+    const dayA =
+      DAYS_ORDER.indexOf(a.day) === -1
+        ? DAYS_ORDER.length
+        : DAYS_ORDER.indexOf(a.day);
+    const dayB =
+      DAYS_ORDER.indexOf(b.day) === -1
+        ? DAYS_ORDER.length
+        : DAYS_ORDER.indexOf(b.day);
+    const dayDiff = dayA - dayB;
+    return dayDiff !== 0 ? dayDiff : (a.time ?? "").localeCompare(b.time ?? "");
   });
   const filteredBySchedule = applySearch(entriesBySchedule, searchBySchedule);
 
@@ -1006,7 +1100,10 @@ export default function ScheduleDetailPage() {
   // Room detail entries
   const roomDetailEntries = roomDetail
     ? entries.filter(
-        (e) => e.building === roomDetail.building && e.room === roomDetail.room && !isTimeOnlyOrStanding(e),
+        (e) =>
+          e.building === roomDetail.building &&
+          e.room === roomDetail.room &&
+          !isTimeOnlyOrStanding(e),
       )
     : [];
 
@@ -1089,13 +1186,20 @@ export default function ScheduleDetailPage() {
             <div className="px-5 py-4 flex flex-wrap items-center gap-x-8 gap-y-3">
               {/* Status */}
               <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Status</span>
-                <span className={cn(
-                  "text-xs font-bold px-2.5 py-1 rounded-lg",
-                  schedule.status === "PROCESSING" && "text-orange-700 bg-orange-100 border border-orange-200",
-                  schedule.status === "COMPLETE" && "text-green-700 bg-green-100 border border-green-200",
-                  schedule.status === "FAILED" && "text-red-700 bg-red-100 border border-red-200",
-                )}>
+                <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+                  Status
+                </span>
+                <span
+                  className={cn(
+                    "text-xs font-bold px-2.5 py-1 rounded-lg",
+                    schedule.status === "PROCESSING" &&
+                      "text-orange-700 bg-orange-100 border border-orange-200",
+                    schedule.status === "COMPLETE" &&
+                      "text-green-700 bg-green-100 border border-green-200",
+                    schedule.status === "FAILED" &&
+                      "text-red-700 bg-red-100 border border-red-200",
+                  )}
+                >
                   {schedule.status === "PROCESSING" && (
                     <span className="inline-flex items-center gap-1.5">
                       <span className="relative flex h-2 w-2">
@@ -1112,15 +1216,24 @@ export default function ScheduleDetailPage() {
 
               {schedule.solver_status && (
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Solver</span>
-                  <span className={cn(
-                    "text-xs font-bold px-2.5 py-1 rounded-lg",
-                    schedule.solver_status === "OPTIMAL" && "text-emerald-700 bg-emerald-100 border border-emerald-200",
-                    schedule.solver_status === "FEASIBLE" && "text-purple-700 bg-purple-100 border border-purple-200",
-                    schedule.solver_status === "INFEASIBLE" && "text-red-600 bg-red-100 border border-red-200",
-                    (schedule.solver_status === "UNKNOWN" || schedule.solver_status === "MODEL_INVALID" || schedule.solver_status === "ERROR") &&
-                      "text-gray-600 bg-gray-100 border border-gray-200",
-                  )}>
+                  <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+                    Solver
+                  </span>
+                  <span
+                    className={cn(
+                      "text-xs font-bold px-2.5 py-1 rounded-lg",
+                      schedule.solver_status === "OPTIMAL" &&
+                        "text-emerald-700 bg-emerald-100 border border-emerald-200",
+                      schedule.solver_status === "FEASIBLE" &&
+                        "text-purple-700 bg-purple-100 border border-purple-200",
+                      schedule.solver_status === "INFEASIBLE" &&
+                        "text-red-600 bg-red-100 border border-red-200",
+                      (schedule.solver_status === "UNKNOWN" ||
+                        schedule.solver_status === "MODEL_INVALID" ||
+                        schedule.solver_status === "ERROR") &&
+                        "text-gray-600 bg-gray-100 border border-gray-200",
+                    )}
+                  >
                     {schedule.solver_status}
                   </span>
                 </div>
@@ -1130,14 +1243,14 @@ export default function ScheduleDetailPage() {
                 <Clock className="w-3.5 h-3.5 text-gray-400" />
                 {schedule.status === "PROCESSING" ? (
                   <span className="text-xs font-mono text-orange-600 tabular-nums">
-                    {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")} elapsed
+                    {Math.floor(elapsed / 60)}:
+                    {String(elapsed % 60).padStart(2, "0")} elapsed
                   </span>
                 ) : schedule.solve_time_seconds != null ? (
                   <span className="text-xs font-mono text-gray-600 tabular-nums">
                     {schedule.solve_time_seconds < 60
                       ? `${schedule.solve_time_seconds.toFixed(1)}s`
-                      : `${Math.floor(schedule.solve_time_seconds / 60)}m ${Math.round(schedule.solve_time_seconds % 60)}s`
-                    }
+                      : `${Math.floor(schedule.solve_time_seconds / 60)}m ${Math.round(schedule.solve_time_seconds % 60)}s`}
                   </span>
                 ) : (
                   <span className="text-xs text-gray-400">—</span>
@@ -1146,7 +1259,10 @@ export default function ScheduleDetailPage() {
 
               <div className="flex items-center gap-2 ml-auto">
                 <span className="text-xs text-gray-500">
-                  <span className="font-semibold text-gray-700">{entries.length}</span> entries
+                  <span className="font-semibold text-gray-700">
+                    {entries.length}
+                  </span>{" "}
+                  entries
                 </span>
                 {unscheduledEntries.length > 0 && (
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-md">
@@ -1160,7 +1276,9 @@ export default function ScheduleDetailPage() {
               <div className="h-1.5 bg-gray-100">
                 <div
                   className="h-full bg-gradient-to-r from-orange-400 to-primary-500 rounded-r-full transition-all duration-1000"
-                  style={{ width: `${Math.min((elapsed / MAX_SOLVE_SECONDS) * 100, 100)}%` }}
+                  style={{
+                    width: `${Math.min((elapsed / MAX_SOLVE_SECONDS) * 100, 100)}%`,
+                  }}
                 />
               </div>
             )}
@@ -1176,13 +1294,19 @@ export default function ScheduleDetailPage() {
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-4 w-4 bg-orange-500" />
                 </div>
-                <p className="text-orange-600 font-medium">Solver is processing…</p>
-                <p className="text-gray-400 text-xs">This page will update automatically when results are ready.</p>
+                <p className="text-orange-600 font-medium">
+                  Solver is processing…
+                </p>
+                <p className="text-gray-400 text-xs">
+                  This page will update automatically when results are ready.
+                </p>
               </div>
             ) : schedule.status === "FAILED" ? (
               <div className="space-y-2">
                 <p className="text-red-500">
-                  Solver failed{schedule.solver_status ? ` (${schedule.solver_status})` : ""}. No entries generated.
+                  Solver failed
+                  {schedule.solver_status ? ` (${schedule.solver_status})` : ""}
+                  . No entries generated.
                 </p>
                 {schedule.error_message && (
                   <pre className="text-xs text-red-400 bg-red-50 border border-red-200 rounded p-3 whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
@@ -1212,11 +1336,12 @@ export default function ScheduleDetailPage() {
                       <p className="text-xs text-red-600 mt-1 leading-relaxed">
                         The following courses could not be scheduled within the
                         available 37.5 hours/week (08:30–17:00, Mon–Fri). This
-                        is typically caused by a <strong>teacher overload</strong>{" "}
-                        — the teacher&apos;s total assigned hours exceed the
-                        weekly time capacity. These courses may need to be
-                        arranged as out-of-schedule sessions (e.g. after 17:00)
-                        or reassigned to another instructor.
+                        is typically caused by a{" "}
+                        <strong>teacher overload</strong> — the teacher&apos;s
+                        total assigned hours exceed the weekly time capacity.
+                        These courses may need to be arranged as out-of-schedule
+                        sessions (e.g. after 17:00) or reassigned to another
+                        instructor.
                       </p>
                     </div>
                   </div>
@@ -1278,7 +1403,9 @@ export default function ScheduleDetailPage() {
             {/* 1. By Course ID */}
             <div className="space-y-3">
               <div className="text-center py-2">
-                <h2 className="text-lg font-bold text-gray-800">By Course ID</h2>
+                <h2 className="text-lg font-bold text-gray-800">
+                  By Course ID
+                </h2>
                 <p className="text-xs text-gray-400 mt-0.5">
                   Sorted by Course ID · {entriesByCourse.length} total entries
                 </p>
@@ -1309,14 +1436,15 @@ export default function ScheduleDetailPage() {
               <div className="text-center py-2">
                 <h2 className="text-lg font-bold text-gray-800">By Schedule</h2>
                 <p className="text-xs text-gray-400 mt-0.5">
-                  Sorted by Day &amp; Time · {entriesBySchedule.length} total entries
+                  Sorted by Day &amp; Time · {entriesBySchedule.length} total
+                  entries
                 </p>
               </div>
               <SectionTable
                 entries={filteredBySchedule}
                 showDept={true}
                 showProgram={true}
-                headerColor="bg-sky-50"
+                headerColor="bg-pink-50"
                 searchQuery={searchBySchedule}
                 onSearchChange={setSearchBySchedule}
                 onViewAll={() =>
@@ -1339,7 +1467,9 @@ export default function ScheduleDetailPage() {
             {/* 3. By Department */}
             <div className="space-y-3">
               <div className="text-center py-2">
-                <h2 className="text-lg font-bold text-gray-800">By Department</h2>
+                <h2 className="text-lg font-bold text-gray-800">
+                  By Department
+                </h2>
                 <p className="text-xs text-gray-400 mt-0.5">
                   {deptGroups.length}{" "}
                   {deptGroups.length === 1 ? "department" : "departments"} ·{" "}
@@ -1403,7 +1533,9 @@ export default function ScheduleDetailPage() {
                   >
                     <option value="">All Days</option>
                     {DAYS_ORDER.map((d) => (
-                      <option key={d} value={d}>{d}</option>
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
                     ))}
                   </select>
                   <select
@@ -1413,7 +1545,9 @@ export default function ScheduleDetailPage() {
                   >
                     <option value="">All Buildings</option>
                     {uniqueBuildings.map((b) => (
-                      <option key={b} value={b}>{b}</option>
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
                     ))}
                   </select>
                   <div className="relative flex-1">
@@ -1518,7 +1652,12 @@ export default function ScheduleDetailPage() {
                             style={{
                               animationDelay: `${idx >= PREVIEW_COUNT ? (idx - PREVIEW_COUNT) * 25 : 0}ms`,
                             }}
-                            onClick={() => setRoomDetail({ building: r.building, room: r.room })}
+                            onClick={() =>
+                              setRoomDetail({
+                                building: r.building,
+                                room: r.room,
+                              })
+                            }
                           >
                             <td className="px-4 py-3 text-gray-400 text-xs tabular-nums text-center">
                               {idx + 1}
@@ -1727,7 +1866,9 @@ export default function ScheduleDetailPage() {
                   >
                     <option value="">All Days</option>
                     {DAYS_ORDER.slice(0, 5).map((d) => (
-                      <option key={d} value={d}>{d}</option>
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
                     ))}
                   </select>
                   <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />

@@ -11,8 +11,8 @@ router = APIRouter(prefix="/rooms", tags=["rooms"])
 def _to_room_response(r) -> dict:
     return {
         "id": r.id,
-        "building_name": r.buildingName,
-        "building": r.building,
+        "building_name": r.building.name,
+        "building": r.building.code,
         "room_no": r.roomNo,
         "capacity": r.capacity,
     }

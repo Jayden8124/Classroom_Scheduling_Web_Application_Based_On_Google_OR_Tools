@@ -84,7 +84,6 @@ class Constraints:
         print(f"Adding Hard Constraints (assumptions={'ON' if use_assumptions else 'OFF'})")
         self._add_room_no_overlap()
         self._add_teacher_no_overlap()
-        self._add_course_self_collision()
         self._add_lecture_before_lab()
         self._add_course_completion()
         self._add_split_same_room()
@@ -123,20 +122,6 @@ class Constraints:
                 intervals.append(act["interval"])
             if intervals:
                 self._apply_enforcement(self.model.AddNoOverlap(intervals), a)
-
-    def _add_course_self_collision(self):
-        """วิชาเดียวกัน (เช่น Lecture กับ Lab) ต้องไม่ซ้อนทับกันเอง"""
-        for c in self._courses:
-            activities = self.all_vars[c["id"]]["activities"]
-            if len(activities) > 1:
-                a = self._assumption(
-                    "course_self_collision", detail={"course": c["id"]}
-                )
-                self._apply_enforcement(
-                    self.model.AddNoOverlap(
-                        [act["interval"] for act in activities.values()]
-                    ), a
-                )
 
     def _add_lecture_before_lab(self):
         """Lecture ต้องมาก่อน Lab (ตาม กลุ่มจับคู่) — Hard constraint with assumption.

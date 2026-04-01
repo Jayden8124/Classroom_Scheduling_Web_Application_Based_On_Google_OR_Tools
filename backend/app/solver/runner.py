@@ -762,7 +762,8 @@ async def run_solver_task(
         where = {"createdById": created_by_id} if created_by_id else {}
         db_rooms = await db.room.find_many(
             where=where,
-            order=[{"building": "asc"}, {"roomNo": "asc"}],
+            include={"building": True},
+            order=[{"roomNo": "asc"}],
         )
         if not db_rooms:
             print(f"[Solver] No rooms found in database for user {created_by_id}. Failing schedule.")
@@ -777,7 +778,7 @@ async def run_solver_task(
             return
 
         rooms_tmp = _write_rooms_tmp_csv([
-            {"building_name": r.buildingName, "building": r.building,
+            {"building_name": r.building.name, "building": r.building.code,
              "room_no": r.roomNo, "capacity": r.capacity}
             for r in db_rooms
         ])
@@ -833,7 +834,6 @@ async def run_solver_task(
                 "courseId": course_id,
                 "section": section,
                 "type": activity_type,
-                "subjectNameThai": subject_eng,
                 "subjectNameEng": subject_eng,
                 "teacherName": teacher,
                 "department": csv_dept or department or "",
@@ -872,7 +872,6 @@ async def run_solver_task(
                         **entry,
                         "courseId": dup_id,
                         "section": dup_section,
-                        "subjectNameThai": dup_name,
                         "subjectNameEng": dup_name,
                         "teacherName": dup_teacher,
                         "department": dup_dept,
@@ -894,7 +893,6 @@ async def run_solver_task(
                 "courseId": se["course_id"],
                 "section": se["section"],
                 "type": se["type"],
-                "subjectNameThai": se["subject_eng"],
                 "subjectNameEng": se["subject_eng"],
                 "teacherName": se["teacher"],
                 "department": se["department"] or department or "",
@@ -919,7 +917,6 @@ async def run_solver_task(
                 "courseId": ue["course_id"],
                 "section": section_val,
                 "type": ue["type"],
-                "subjectNameThai": ue["subject_eng"],
                 "subjectNameEng": ue["subject_eng"],
                 "teacherName": ue["teacher"],
                 "department": ue["department"] or department or "",

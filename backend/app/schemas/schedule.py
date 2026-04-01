@@ -37,7 +37,6 @@ class ScheduleEntryResponse(BaseModel):
     lps: str | None = None
     subject_group: str | None = None
     pair_group: str | None = None
-    subject_name_thai: str
     subject_name_eng: str
     teacher_name: str
     department: str
@@ -64,7 +63,7 @@ class ScheduleResponse(BaseModel):
     solve_time_seconds: float | None = None
     error_message: str | None = None
     created_at: datetime
-    created_by_id: str
+    created_by_id: str | None = None
     created_by_name: str | None = None
 
     model_config = {"from_attributes": True}

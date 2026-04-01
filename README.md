@@ -166,7 +166,6 @@ Hard constraints **must** be satisfied for a solution to be valid. If any are vi
 |---|---|
 | **Room no-overlap** | A room cannot be used by two activities at the same time |
 | **Teacher no-overlap** | A teacher cannot teach two activities at the same time |
-| **Course self-collision** | Sections of the same course cannot overlap each other |
 | **Lecture before lab** | Lecture (L) must be scheduled before its paired Lab (P) |
 | **Course completion** | Every activity in every course must be assigned a time slot |
 | **Split same room** | Sub-sessions of a split component must use the same room |
