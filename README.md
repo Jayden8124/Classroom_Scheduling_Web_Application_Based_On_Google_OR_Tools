@@ -103,6 +103,7 @@ Google_OR_Tools_Website/
 │   │       └── security.py     # JWT + bcrypt utilities
 │   ├── data/                   # Reference CSV files for the solver
 │   │   ├── Room.csv            # Fallback room list
+│   │   ├── EspeciallyRoomType.csv # Special room type mapping
 │   │   ├── NoRoom_HasTime.csv  # Time Only activity reference
 │   │   └── NoRoom_NoTime.csv   # Standing activity reference
 │   ├── uploads/                # Uploaded schedule files (gitignored)
@@ -162,13 +163,13 @@ POST /schedules/ (Admin)
 
 Hard constraints **must** be satisfied for a solution to be valid. If any are violated the solver returns `INFEASIBLE`.
 
-| Constraint | Description |
-|---|---|
-| **Room no-overlap** | A room cannot be used by two activities at the same time |
-| **Teacher no-overlap** | A teacher cannot teach two activities at the same time |
-| **Lecture before lab** | Lecture (L) must be scheduled before its paired Lab (P) |
-| **Course completion** | Every activity in every course must be assigned a time slot |
-| **Split same room** | Sub-sessions of a split component must use the same room |
+| ID | Constraint | Description |
+|---|---|---|
+| H1 | **Room no-overlap** | A room cannot be used by two activities at the same time |
+| H2 | **Teacher no-overlap** | A teacher cannot teach two activities at the same time |
+| H3 | **Lecture before lab** | Lab start >= Lecture end for paired (L -> P) courses |
+| H7 | **Course completion** | Every activity must be assigned a time slot (no "Unassigned") |
+| H9 | **Split same room** | Sub-sessions of a split component must use the same room |
 
 To add a new hard constraint, add a method `_add_your_constraint()` in [backend/app/solver/constraints.py](backend/app/solver/constraints.py) and call it inside `add_hard_constraints()`.
 
@@ -178,18 +179,20 @@ To add a new hard constraint, add a method `_add_your_constraint()` in [backend/
 
 Soft constraints are **penalty-based** — violations are allowed but increase the objective value which the solver minimises. Each constraint has a configurable weight in [backend/app/solver/config.py](backend/app/solver/config.py).
 
-| Constraint | Default Weight | Description |
-|---|---|---|
-| `cohort_clash` | **500** | Required courses for the same cohort/year should not overlap |
-| `cross_teaching` | **200** | Cross-taught sections prefer to share the same day |
-| `split_same_day` | **150** | Sub-sessions of a split component prefer the same day |
-| `same_room` | **100** | Same course/type prefers a consistent room across sections |
-| `day_balance` | **60** | Activities spread evenly across the week |
-| `day_compact` | **40** | Minimise intra-day gaps (compact schedule per day) |
-| `teacher_idle` | **20** | Minimise teacher idle gaps per day |
-| `over_capacity` | **10** | Mild penalty for room overflow (hard cap removed) |
-| `room_balance` | **10** | Even room utilisation across all rooms |
-| `capacity_waste` | **1** | Tiebreaker — avoid assigning oversized rooms |
+Weights are **normalized** so that `weight x typical_raw` reflects the intended priority. BoolVar constraints (S1-S3) produce small raw values (~2-5), while span-based constraints (S6-S7) produce large raw values (~50-3400), so their weights are scaled down accordingly.
+
+| Rank | Constraint | Default Weight | Description |
+|---|---|---|---|
+| 1 | `cohort_clash` | **500** | Required courses for the same cohort/year should not overlap |
+| 2 | `cross_teaching` | **200** | Cross-taught sections prefer to share the same day |
+| 3 | `split_same_day` | **150** | Sub-sessions of a split component prefer the same day |
+| 4 | `same_room` | **100** | Same course/type prefers a consistent room across sections |
+| 5 | `day_balance` | **60** | Activities spread evenly across the week |
+| 6 | `day_compact` | **8** | Minimise intra-day span (compact schedule per day) |
+| 7 | `teacher_idle` | **1** | Minimise teacher idle gaps per day |
+| 8 | `over_capacity` | **3** | Mild penalty for room overflow (soft, tiered) |
+| 9 | `room_balance` | **10** | Even room utilisation (max-min + deviation from target) |
+| - | `capacity_waste` | **1** | Tiebreaker — avoid assigning oversized rooms (>30% waste threshold) |
 
 To **adjust priority**, change the weight values in `AppConfig` in `config.py`.
 
@@ -197,6 +200,22 @@ To **add a new soft constraint**:
 1. Add a method `_add_your_penalty()` returning a `list` of penalty terms in `constraints.py`
 2. Register it inside `add_soft_constraints()` using `_register("name", weight, terms)`
 3. Add the corresponding `weight_your_constraint: int` field to `AppConfig` in `config.py`
+
+---
+
+### Validation
+
+After solving, the validator ([backend/app/solver/validator.py](backend/app/solver/validator.py)) checks the solution against hard and soft constraints:
+
+| ID | Check | Severity | Description |
+|---|---|---|---|
+| H1 | `room_no_overlap` | ERROR | No two activities share the same room at the same time |
+| H2 | `teacher_no_overlap` | ERROR | No teacher teaches two overlapping activities |
+| H3 | `lecture_before_lab` | ERROR | Lab start >= Lecture end for paired courses |
+| H7 | `course_completion` | ERROR | No activity left "Unassigned" |
+| H9 | `split_same_room` | ERROR | Split components use the same room |
+| W1 | `student_cohort_clash` | WARNING | Required courses for same cohort overlap (soft) |
+| W2 | `capacity_warning` | WARNING | Enrollment exceeds room capacity |
 
 ---
 
@@ -209,6 +228,8 @@ Configured in `_make_config()` inside [backend/app/solver/runner.py](backend/app
 | `max_time_in_seconds` | `600` | Maximum solver wall time (10 minutes) |
 | `num_search_workers` | `8` | Parallel search threads (set to CPU core count) |
 | `relative_gap_limit` | `0.03` | Stop early when solution is within 3% of optimal |
+
+The solver also computes the **optimality gap percentage** (`gap_percentage`) after solving, which is stored in the Schedule record and displayed in the history detail UI.
 
 ---
 
@@ -354,8 +375,9 @@ UPDATE users SET role = 'ADMIN' WHERE email = 'your@email.com';
 | `PATCH` | `/users/me` | Bearer | Update profile |
 | `GET` | `/rooms/` | Bearer | List rooms |
 | `POST` | `/rooms/` | Admin | Add room |
-| `PUT` | `/rooms/{id}` | Admin | Update room |
+| `PATCH` | `/rooms/{id}` | Admin | Update room |
 | `DELETE` | `/rooms/{id}` | Admin | Delete room |
+| `POST` | `/rooms/upload` | Admin | Bulk upload rooms from CSV |
 | `GET` | `/schedules/` | Bearer | List schedules |
 | `POST` | `/schedules/` | Admin | Upload file + start solver |
 | `GET` | `/schedules/{id}` | Bearer | Get schedule detail |
@@ -371,6 +393,7 @@ User ──< Schedule ──< ScheduleEntry
   │
   ├──< RefreshToken
   ├──< PasswordResetToken
+  ├──< Building ──< Room
   └──< Room
 ```
 
