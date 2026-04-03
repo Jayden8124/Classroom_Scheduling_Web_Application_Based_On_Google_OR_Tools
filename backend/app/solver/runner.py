@@ -500,12 +500,12 @@ def _run_solver_blocking(
     time_only_activity_ids: set[str] | None = None,
     standing_activity_ids: set[str] | None = None,
     objective: str | None = None,
-) -> tuple[list[dict], str, str, str, float, list[dict], str | None, dict[str, list[dict]], list[dict]]:
+) -> tuple[list[dict], str, str, str, float, list[dict], str | None, dict[str, list[dict]], list[dict], float | None]:
     """
     Runs the CP-SAT solver synchronously.
     Returns (solution_rows, schedule_status, schedule_result,
              solver_status_label, solve_time_seconds, standing_entries, error_message,
-             canonical_dupes, unscheduled_entries)
+             canonical_dupes, unscheduled_entries, gap_percentage)
     """
     standing_ids = standing_activity_ids or set()
 
@@ -617,7 +617,7 @@ def _run_solver_blocking(
                       f"{len(data['courses'])} courses remaining.")
 
             if not data["courses"] or not data["rooms"]:
-                return [], "FAILED", "UNKNOWN", "UNKNOWN", 0.0, standing_entries, "No courses or rooms available", canonical_dupes, []
+                return [], "FAILED", "UNKNOWN", "UNKNOWN", 0.0, standing_entries, "No courses or rooms available", canonical_dupes, [], None
 
             # ── Split long components (>3h) into sub-sessions ─────────
             # This happens AFTER standing removal so standing courses
@@ -679,7 +679,15 @@ def _run_solver_blocking(
 
             # ── FEASIBLE / OPTIMAL → return in-memory solution rows ──────
             if status_code in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-                return solver_obj.last_solution_rows, "COMPLETE", "FEASIBLE", solver_status_label, total_solve_time, standing_entries, None, canonical_dupes, unscheduled_entries
+                # Compute optimality gap percentage
+                obj_val = solver_obj.solver.ObjectiveValue()
+                best_bound = solver_obj.solver.BestObjectiveBound()
+                gap_pct = None
+                if obj_val != 0:
+                    gap_pct = round(abs(obj_val - best_bound) / abs(obj_val) * 100, 2)
+                elif status_code == cp_model.OPTIMAL:
+                    gap_pct = 0.0
+                return solver_obj.last_solution_rows, "COMPLETE", "FEASIBLE", solver_status_label, total_solve_time, standing_entries, None, canonical_dupes, unscheduled_entries, gap_pct
 
             # ── INFEASIBLE → Diagnostic Phase (find WHY) ──────────────
             if status_code == cp_model.INFEASIBLE:
@@ -713,17 +721,17 @@ def _run_solver_blocking(
                             if info:
                                 print(f"  {info.get('type','?')}: {', '.join(str(v) for k, v in info.items() if k != 'type')}")
 
-                return [], "COMPLETE", "INFEASIBLE", solver_status_label, total_solve_time, standing_entries, None, canonical_dupes, unscheduled_entries
+                return [], "COMPLETE", "INFEASIBLE", solver_status_label, total_solve_time, standing_entries, None, canonical_dupes, unscheduled_entries, None
 
             # ── UNKNOWN → timeout ─────────────────────────────────────
-            return [], "FAILED", "UNKNOWN", solver_status_label, total_solve_time, standing_entries, None, canonical_dupes, unscheduled_entries
+            return [], "FAILED", "UNKNOWN", solver_status_label, total_solve_time, standing_entries, None, canonical_dupes, unscheduled_entries, None
 
         except Exception as exc:
             import traceback
             tb = traceback.format_exc()
             print(f"[Solver] ERROR: {exc}\n{tb}")
             error_msg = f"{exc.__class__.__name__}: {exc}"
-            return [], "FAILED", "UNKNOWN", "ERROR", 0.0, [], error_msg, {}, []
+            return [], "FAILED", "UNKNOWN", "ERROR", 0.0, [], error_msg, {}, [], None
 
 
 # ---------------------------------------------------------------------------
@@ -796,7 +804,7 @@ async def run_solver_task(
             time_only_activity_ids, standing_activity_ids,
             objective,
         )
-        solution_rows, status_str, result_str, solver_status_label, solve_time, standing_entries, error_message, canonical_dupes, unscheduled_entries = (
+        solution_rows, status_str, result_str, solver_status_label, solve_time, standing_entries, error_message, canonical_dupes, unscheduled_entries, gap_pct = (
             await loop.run_in_executor(None, fn)
         )
 
@@ -939,6 +947,7 @@ async def run_solver_task(
             "solverStatus": solver_status_label,
             "completedAt": completed_at,
             "solveTimeSeconds": solve_time,
+            "gapPercentage": gap_pct,
         }
         if error_message:
             update_data["errorMessage"] = error_message[:2000]  # truncate long messages

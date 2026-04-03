@@ -52,6 +52,7 @@ export interface Schedule {
   result: ScheduleResult;
   solver_status: SolverStatus | null;
   objective: string | null;
+  gap_percentage: number | null;
   department: string | null;
   published: boolean;
   started_at: string | null;

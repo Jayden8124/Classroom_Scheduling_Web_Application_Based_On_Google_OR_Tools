@@ -61,6 +61,7 @@ class ScheduleResponse(BaseModel):
     started_at: datetime | None = None
     completed_at: datetime | None = None
     solve_time_seconds: float | None = None
+    gap_percentage: float | None = None
     error_message: str | None = None
     created_at: datetime
     created_by_id: str | None = None

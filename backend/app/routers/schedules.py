@@ -59,6 +59,7 @@ def _to_schedule_response(s) -> dict:
         "started_at": s.startedAt,
         "completed_at": s.completedAt,
         "solve_time_seconds": s.solveTimeSeconds,
+        "gap_percentage": s.gapPercentage,
         "error_message": s.errorMessage,
         "created_at": s.createdAt,
         "created_by_id": s.createdById,

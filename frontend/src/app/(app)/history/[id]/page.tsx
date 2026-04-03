@@ -1093,8 +1093,14 @@ export default function ScheduleDetailPage() {
       );
     })
     .sort((a, b) => {
-      const diff = DAYS_ORDER.indexOf(a.day) - DAYS_ORDER.indexOf(b.day);
-      return sortDayOrder === "asc" ? diff : -diff;
+      const aSpecial = isTimeOnlyOrStanding(a) ? 1 : 0;
+      const bSpecial = isTimeOnlyOrStanding(b) ? 1 : 0;
+      if (aSpecial !== bSpecial) return aSpecial - bSpecial;
+      const dayA = DAYS_ORDER.indexOf(a.day) === -1 ? DAYS_ORDER.length : DAYS_ORDER.indexOf(a.day);
+      const dayB = DAYS_ORDER.indexOf(b.day) === -1 ? DAYS_ORDER.length : DAYS_ORDER.indexOf(b.day);
+      const diff = dayA - dayB;
+      if (diff !== 0) return sortDayOrder === "asc" ? diff : -diff;
+      return a.time.localeCompare(b.time);
     });
 
   // Room detail entries
@@ -1239,6 +1245,29 @@ export default function ScheduleDetailPage() {
                 </div>
               )}
 
+              {schedule.gap_percentage != null && (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+                    Gap
+                  </span>
+                  <span
+                    className={cn(
+                      "text-xs font-bold px-2.5 py-1 rounded-lg",
+                      schedule.gap_percentage === 0 &&
+                        "text-emerald-700 bg-emerald-100 border border-emerald-200",
+                      schedule.gap_percentage > 0 && schedule.gap_percentage <= 5 &&
+                        "text-blue-700 bg-blue-100 border border-blue-200",
+                      schedule.gap_percentage > 5 && schedule.gap_percentage <= 30 &&
+                        "text-amber-700 bg-amber-100 border border-amber-200",
+                      schedule.gap_percentage > 30 &&
+                        "text-red-600 bg-red-100 border border-red-200",
+                    )}
+                  >
+                    {schedule.gap_percentage}%
+                  </span>
+                </div>
+              )}
+
               <div className="flex items-center gap-2">
                 <Clock className="w-3.5 h-3.5 text-gray-400" />
                 {schedule.status === "PROCESSING" ? (
@@ -1250,7 +1279,7 @@ export default function ScheduleDetailPage() {
                   <span className="text-xs font-mono text-gray-600 tabular-nums">
                     {schedule.solve_time_seconds < 60
                       ? `${schedule.solve_time_seconds.toFixed(1)}s`
-                      : `${Math.floor(schedule.solve_time_seconds / 60)}m ${Math.round(schedule.solve_time_seconds % 60)}s`}
+                      : (() => { const totalSec = Math.round(schedule.solve_time_seconds); const m = Math.floor(totalSec / 60); const s = totalSec % 60; return s === 0 ? `${m}m` : `${m}m ${s}s`; })()}
                   </span>
                 ) : (
                   <span className="text-xs text-gray-400">—</span>

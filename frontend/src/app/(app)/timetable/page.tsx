@@ -1609,6 +1609,8 @@ export default function TimetablePage() {
                     >
                       <Download className="w-4 h-4" /> Export
                     </button>
+                    {/* Auto Map button hidden for screenshots — remove {false &&} to re-enable */}
+                    {false && (
                     <button
                       onClick={handleAutoMap}
                       disabled={isAutoMapping || !fileToken}
@@ -1617,6 +1619,7 @@ export default function TimetablePage() {
                       <Wand2 className="w-4 h-4" />
                       {isAutoMapping ? "Mapping…" : "Auto Map"}
                     </button>
+                    )}
                   </>
                 )}
                 <button

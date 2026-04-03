@@ -13,18 +13,6 @@ import type { Schedule, ScheduleResult, ScheduleStatus } from "@/types";
 
 type SortOrder = "asc" | "desc";
 
-const RESULT_BADGE: Record<ScheduleResult, string> = {
-  FEASIBLE: "text-purple-700 bg-purple-100 border border-purple-200",
-  INFEASIBLE: "text-red-600 bg-red-100 border border-red-200",
-  UNKNOWN: "text-teal-600 bg-teal-100 border border-teal-200",
-};
-
-const RESULT_LABEL: Record<ScheduleResult, string> = {
-  FEASIBLE: "FEASIBLE",
-  INFEASIBLE: "INFEASIBLE",
-  UNKNOWN: "?",
-};
-
 export default function HistoryPage() {
   const { user } = useAuthStore();
   const isAdmin = user?.role === "ADMIN";
@@ -232,244 +220,276 @@ export default function HistoryPage() {
         {/* Table — #3 card hover lift */}
         <div className="card hover:shadow-md">
           <div className="overflow-x-auto rounded-2xl">
-          {loading ? (
-            /* #6 skeleton loading */
-            <table className="w-full min-w-[96rem] text-sm whitespace-nowrap">
-              <tbody>
-                {[...Array(6)].map((_, i) => (
-                  <tr key={i} className="border-b border-gray-50">
-                    <td className="px-5 py-4 w-24">
-                      <div className="h-7 w-14 bg-gray-100 rounded-lg animate-pulse" />
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="h-4 w-6 bg-gray-100 rounded animate-pulse" />
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="h-4 w-48 bg-gray-100 rounded animate-pulse" />
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="h-4 w-28 bg-gray-100 rounded animate-pulse" />
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="h-4 w-20 bg-gray-100 rounded animate-pulse" />
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="h-5 w-16 bg-gray-100 rounded-lg animate-pulse" />
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="h-5 w-16 bg-gray-100 rounded-lg animate-pulse" />
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="h-4 w-12 bg-gray-100 rounded animate-pulse" />
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="h-5 w-16 bg-gray-100 rounded-lg animate-pulse" />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : filtered.length === 0 ? (
-            <div className="p-12 text-center text-gray-400 text-sm">
-              No schedules found.
-            </div>
-          ) : (
-            <table className="w-full min-w-[96rem] text-sm text-center whitespace-nowrap">
-              <thead>
-                <tr className="border-b border-gray-100">
-                  <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
-                    ID
-                  </th>
-                  <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
-                    Name
-                  </th>
-                  <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
-                    CREATED DATE
-                  </th>
-                  {isAdmin && (
-                    <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
-                      STATUS
-                    </th>
-                  )}
-                  {!isAdmin && (
-                    <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
-                      CREATED BY
-                    </th>
-                  )}
-                  {isAdmin && (
-                    <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
-                      RESULT
-                    </th>
-                  )}
-                  {isAdmin && (
-                    <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
-                      SOLVER
-                    </th>
-                  )}
-                  {isAdmin && (
-                    <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
-                      DURATION
-                    </th>
-                  )}
-                  {isAdmin && (
-                    <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
-                      PUBLISHED
-                    </th>
-                  )}
-                  <th className="text-center px-5 py-3.5 font-semibold text-gray-700 w-24"></th>
-                  {editMode && <th className="px-5 py-3.5 w-12"></th>}
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((s, idx) => {
-                  const canView =
-                    (s.status === "COMPLETE" || s.status === "PROCESSING") &&
-                    (isAdmin || s.published);
-
-                  return (
-                    <tr
-                      key={s.id}
-                      className="border-b border-gray-50 hover:bg-gray-50 animate-fade-in"
-                      style={{ animationDelay: `${Math.min(idx * 30, 450)}ms` }}
-                    >
-                      {/* ID (sequential by creation order) */}
-                      <td className="px-5 py-4 text-gray-600 text-center font-mono tabular-nums">
-                        {seqIdMap.get(s.id) ?? idx + 1}
+            {loading ? (
+              /* #6 skeleton loading */
+              <table className="w-full min-w-[96rem] text-sm whitespace-nowrap">
+                <tbody>
+                  {[...Array(6)].map((_, i) => (
+                    <tr key={i} className="border-b border-gray-50">
+                      <td className="px-5 py-4 w-24">
+                        <div className="h-7 w-14 bg-gray-100 rounded-lg animate-pulse" />
                       </td>
-
-                      {/* Name */}
-                      <td className="px-5 py-4 font-medium text-gray-800">
-                        {s.name}
+                      <td className="px-5 py-4">
+                        <div className="h-4 w-6 bg-gray-100 rounded animate-pulse" />
                       </td>
-
-                      {/* Created Date */}
-                      <td className="px-5 py-4 text-gray-500">
-                        {formatDate(s.created_at)}
+                      <td className="px-5 py-4">
+                        <div className="h-4 w-48 bg-gray-100 rounded animate-pulse" />
                       </td>
-
-                      {/* Status — #8 PROCESSING pulse dot */}
-                      {isAdmin && (
-                        <td className="px-5 py-4 text-gray-600 text-center">
-                          {s.status === "PROCESSING" ? (
-                            <span className="inline-flex items-center gap-1.5">
-                              <span className="relative flex h-2 w-2">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75" />
-                                <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500" />
-                              </span>
-                              Processing
-                            </span>
-                          ) : (
-                            s.status.charAt(0) + s.status.slice(1).toLowerCase()
-                          )}
-                        </td>
-                      )}
-
-                      {/* Created By (non-admin) */}
-                      {!isAdmin && (
-                        <td className="px-5 py-4 text-gray-600">
-                          {s.created_by_name}
-                        </td>
-                      )}
-
-                      {/* Result badge */}
-                      {isAdmin && (
-                        <td className="px-5 py-4">
-                          <span
-                            className={cn(
-                              "text-xs font-bold px-3 py-1 rounded-lg whitespace-nowrap",
-                              RESULT_BADGE[s.result],
-                            )}
-                          >
-                            {RESULT_LABEL[s.result]}
-                          </span>
-                        </td>
-                      )}
-
-                      {/* Solver status */}
-                      {isAdmin && (
-                        <td className="px-5 py-4">
-                          {s.solver_status ? (
-                            <span
-                              className={cn(
-                                "text-xs font-bold px-3 py-1 rounded-lg whitespace-nowrap",
-                                s.solver_status === "OPTIMAL" && "text-emerald-700 bg-emerald-100 border border-emerald-200",
-                                s.solver_status === "FEASIBLE" && "text-purple-700 bg-purple-100 border border-purple-200",
-                                s.solver_status === "INFEASIBLE" && "text-red-600 bg-red-100 border border-red-200",
-                                (!["OPTIMAL", "FEASIBLE", "INFEASIBLE"].includes(s.solver_status)) &&
-                                  "text-gray-500 bg-gray-100 border border-gray-200",
-                              )}
-                              title={s.error_message || undefined}
-                            >
-                              {s.solver_status}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-gray-300">—</span>
-                          )}
-                        </td>
-                      )}
-
-                      {/* Duration */}
-                      {isAdmin && (
-                        <td className="px-5 py-4 text-xs font-mono text-gray-500 tabular-nums">
-                          {s.solve_time_seconds != null
-                            ? s.solve_time_seconds < 60
-                              ? `${s.solve_time_seconds.toFixed(1)}s`
-                              : `${Math.floor(s.solve_time_seconds / 60)}m ${Math.round(s.solve_time_seconds % 60)}s`
-                            : s.status === "PROCESSING"
-                              ? "…"
-                              : "—"}
-                        </td>
-                      )}
-
-                      {/* Published badge */}
-                      {isAdmin && (
-                        <td className="px-5 py-4">
-                          {s.published ? (
-                            <span className="text-xs font-bold px-3 py-1 rounded-lg text-green-700 bg-green-100 border border-green-200 whitespace-nowrap">
-                              Published
-                            </span>
-                          ) : (
-                            <span className="text-xs font-bold px-3 py-1 rounded-lg text-gray-500 bg-gray-100 border border-gray-200 whitespace-nowrap">
-                              Draft
-                            </span>
-                          )}
-                        </td>
-                      )}
-
-                      {/* View button */}
-                      <td className="px-5 py-4 text-center">
-                        {canView ? (
-                          <Link
-                            href={`/history/${s.id}`}
-                            className="inline-flex items-center justify-center bg-accent-400 hover:bg-accent-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors whitespace-nowrap"
-                          >
-                            View
-                          </Link>
-                        ) : (
-                          <span className="inline-flex items-center justify-center bg-gray-200 text-gray-400 text-xs font-semibold px-4 py-2 rounded-lg cursor-not-allowed whitespace-nowrap">
-                            View
-                          </span>
-                        )}
+                      <td className="px-5 py-4">
+                        <div className="h-4 w-28 bg-gray-100 rounded animate-pulse" />
                       </td>
-
-                      {/* Delete (edit mode only) */}
-                      {editMode && (
-                        <td className="px-5 py-4">
-                          <button
-                            onClick={() => handleDelete(s.id)}
-                            disabled={deleting === s.id}
-                            className="text-red-400 hover:text-red-600 transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </td>
-                      )}
+                      <td className="px-5 py-4">
+                        <div className="h-4 w-20 bg-gray-100 rounded animate-pulse" />
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="h-5 w-16 bg-gray-100 rounded-lg animate-pulse" />
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="h-5 w-16 bg-gray-100 rounded-lg animate-pulse" />
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="h-4 w-12 bg-gray-100 rounded animate-pulse" />
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="h-5 w-16 bg-gray-100 rounded-lg animate-pulse" />
+                      </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
+                  ))}
+                </tbody>
+              </table>
+            ) : filtered.length === 0 ? (
+              <div className="p-12 text-center text-gray-400 text-sm">
+                No schedules found.
+              </div>
+            ) : (
+              <table className="w-full min-w-[96rem] text-sm text-center whitespace-nowrap">
+                <thead>
+                  <tr className="border-b border-gray-100">
+                    <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
+                      ID
+                    </th>
+                    <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
+                      Name
+                    </th>
+                    <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
+                      CREATED DATE
+                    </th>
+                    {isAdmin && (
+                      <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
+                        STATUS
+                      </th>
+                    )}
+                    {!isAdmin && (
+                      <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
+                        CREATED BY
+                      </th>
+                    )}
+                    {isAdmin && (
+                      <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
+                        SOLVER
+                      </th>
+                    )}
+                    {isAdmin && (
+                      <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
+                        GAP
+                      </th>
+                    )}
+                    {isAdmin && (
+                      <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
+                        DURATION
+                      </th>
+                    )}
+                    {isAdmin && (
+                      <th className="text-center px-5 py-3.5 font-semibold text-gray-700">
+                        PUBLISHED
+                      </th>
+                    )}
+                    <th className="text-center px-5 py-3.5 font-semibold text-gray-700 w-24"></th>
+                    {editMode && <th className="px-5 py-3.5 w-12"></th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((s, idx) => {
+                    const canView =
+                      (s.status === "COMPLETE" || s.status === "PROCESSING") &&
+                      (isAdmin || s.published);
+
+                    return (
+                      <tr
+                        key={s.id}
+                        className="border-b border-gray-50 hover:bg-gray-50 animate-fade-in"
+                        style={{
+                          animationDelay: `${Math.min(idx * 30, 450)}ms`,
+                        }}
+                      >
+                        {/* ID (sequential by creation order) */}
+                        <td className="px-5 py-4 text-gray-600 text-center font-mono tabular-nums">
+                          {seqIdMap.get(s.id) ?? idx + 1}
+                        </td>
+
+                        {/* Name */}
+                        <td className="px-5 py-4 font-medium text-gray-800">
+                          {s.name}
+                        </td>
+
+                        {/* Created Date */}
+                        <td className="px-5 py-4 text-gray-500">
+                          {formatDate(s.created_at)}
+                        </td>
+
+                        {/* Status — #8 PROCESSING pulse dot */}
+                        {isAdmin && (
+                          <td className="px-5 py-4 text-gray-600 text-center">
+                            {s.status === "PROCESSING" ? (
+                              <span className="inline-flex items-center gap-1.5">
+                                <span className="relative flex h-2 w-2">
+                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75" />
+                                  <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500" />
+                                </span>
+                                Processing
+                              </span>
+                            ) : (
+                              s.status.charAt(0) +
+                              s.status.slice(1).toLowerCase()
+                            )}
+                          </td>
+                        )}
+
+                        {/* Created By (non-admin) */}
+                        {!isAdmin && (
+                          <td className="px-5 py-4 text-gray-600">
+                            {s.created_by_name}
+                          </td>
+                        )}
+
+                        {/* Result — shows solver status (OPTIMAL/FEASIBLE/INFEASIBLE etc.) */}
+                        {isAdmin && (
+                          <td className="px-5 py-4">
+                            {s.solver_status ? (
+                              <span
+                                className={cn(
+                                  "text-xs font-bold px-3 py-1 rounded-lg whitespace-nowrap",
+                                  s.solver_status === "OPTIMAL" &&
+                                    "text-emerald-700 bg-emerald-100 border border-emerald-200",
+                                  s.solver_status === "FEASIBLE" &&
+                                    "text-purple-700 bg-purple-100 border border-purple-200",
+                                  s.solver_status === "INFEASIBLE" &&
+                                    "text-red-600 bg-red-100 border border-red-200",
+                                  s.solver_status === "MODEL_INVALID" &&
+                                    "text-amber-600 bg-amber-100 border border-amber-200",
+                                  s.solver_status === "ERROR" &&
+                                    "text-red-600 bg-red-100 border border-red-200",
+                                  s.solver_status === "UNKNOWN" &&
+                                    "text-gray-500 bg-gray-100 border border-gray-200",
+                                )}
+                                title={s.error_message || undefined}
+                              >
+                                {s.solver_status}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-gray-300">—</span>
+                            )}
+                          </td>
+                        )}
+
+                        {/* Solver — shows gap percentage */}
+                        {isAdmin && (
+                          <td className="px-5 py-4">
+                            {s.gap_percentage != null ? (
+                              <span
+                                className={cn(
+                                  "text-xs font-bold px-3 py-1 rounded-lg whitespace-nowrap",
+                                  s.gap_percentage === 0 &&
+                                    "text-emerald-700 bg-emerald-100 border border-emerald-200",
+                                  s.gap_percentage > 0 &&
+                                    s.gap_percentage <= 5 &&
+                                    "text-blue-700 bg-blue-100 border border-blue-200",
+                                  s.gap_percentage > 5 &&
+                                    s.gap_percentage <= 30 &&
+                                    "text-amber-700 bg-amber-100 border border-amber-200",
+                                  s.gap_percentage > 30 &&
+                                    "text-red-600 bg-red-100 border border-red-200",
+                                )}
+                              >
+                                {s.gap_percentage}%
+                              </span>
+                            ) : (
+                              <span className="text-xs text-gray-300">—</span>
+                            )}
+                          </td>
+                        )}
+
+                        {/* Duration */}
+                        {isAdmin && (
+                          <td className="px-5 py-4 text-xs font-mono text-gray-500 tabular-nums">
+                            {s.solve_time_seconds != null
+                              ? s.solve_time_seconds < 60
+                                ? `${s.solve_time_seconds.toFixed(1)}s`
+                                : (() => {
+                                    const totalSec = Math.round(
+                                      s.solve_time_seconds,
+                                    );
+                                    const m = Math.floor(totalSec / 60);
+                                    const sec = totalSec % 60;
+                                    return sec === 0
+                                      ? `${m}m`
+                                      : `${m}m ${sec}s`;
+                                  })()
+                              : s.status === "PROCESSING"
+                                ? "…"
+                                : "—"}
+                          </td>
+                        )}
+
+                        {/* Published badge */}
+                        {isAdmin && (
+                          <td className="px-5 py-4">
+                            {s.published ? (
+                              <span className="text-xs font-bold px-3 py-1 rounded-lg text-green-700 bg-green-100 border border-green-200 whitespace-nowrap">
+                                Published
+                              </span>
+                            ) : (
+                              <span className="text-xs font-bold px-3 py-1 rounded-lg text-gray-500 bg-gray-100 border border-gray-200 whitespace-nowrap">
+                                Draft
+                              </span>
+                            )}
+                          </td>
+                        )}
+
+                        {/* View button */}
+                        <td className="px-5 py-4 text-center">
+                          {canView ? (
+                            <Link
+                              href={`/history/${s.id}`}
+                              className="inline-flex items-center justify-center bg-accent-400 hover:bg-accent-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors whitespace-nowrap"
+                            >
+                              View
+                            </Link>
+                          ) : (
+                            <span className="inline-flex items-center justify-center bg-gray-200 text-gray-400 text-xs font-semibold px-4 py-2 rounded-lg cursor-not-allowed whitespace-nowrap">
+                              View
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Delete (edit mode only) */}
+                        {editMode && (
+                          <td className="px-5 py-4">
+                            <button
+                              onClick={() => handleDelete(s.id)}
+                              disabled={deleting === s.id}
+                              className="text-red-400 hover:text-red-600 transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
           </div>
         </div>
       </main>

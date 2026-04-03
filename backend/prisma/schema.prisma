@@ -27,7 +27,7 @@ enum ScheduleResult {
 }
 
 model User {
-  id           String   @id @default(cuid())
+  id           String   @id @default(cuid()) @map("user_id")
   email        String   @unique
   passwordHash String   @map("password_hash")
   title        String?
@@ -50,7 +50,7 @@ model User {
 }
 
 model RefreshToken {
-  id        String   @id @default(cuid())
+  id        String   @id @default(cuid()) @map("refresh_token_id")
   token     String   @unique
   userId    String   @map("user_id")
   expiresAt DateTime @map("expires_at")
@@ -63,7 +63,7 @@ model RefreshToken {
 }
 
 model PasswordResetToken {
-  id        String   @id @default(cuid())
+  id        String   @id @default(cuid()) @map("password_reset_token_id")
   token     String   @unique
   userId    String   @map("user_id")
   expiresAt DateTime @map("expires_at")
@@ -77,7 +77,7 @@ model PasswordResetToken {
 }
 
 model Schedule {
-  id               String         @id @default(cuid())
+  id               String         @id @default(cuid()) @map("schedule_id")
   name             String
   status           ScheduleStatus @default(PROCESSING)
   result           ScheduleResult @default(UNKNOWN)
@@ -89,6 +89,7 @@ model Schedule {
   startedAt        DateTime?      @map("started_at")   // when solver began
   completedAt      DateTime?      @map("completed_at") // when solver finished
   solveTimeSeconds Float?         @map("solve_time_seconds") // total wall-clock solve time
+  gapPercentage    Float?         @map("gap_percentage")    // optimality gap %
   errorMessage     String?        @map("error_message")     // exception details when solver fails
   createdById      String?        @map("created_by_id") // nullable: SET NULL when creator is deleted
   createdAt        DateTime       @default(now()) @map("created_at")
@@ -103,7 +104,7 @@ model Schedule {
 }
 
 model Building {
-  id          String   @id @default(cuid())
+  id          String   @id @default(cuid()) @map("building_id")
   code        String   // e.g. "SC08"
   name        String   // e.g. "Science Building"
   createdById String   @map("created_by_id")
@@ -118,7 +119,7 @@ model Building {
 }
 
 model Room {
-  id          String   @id @default(cuid())
+  id          String   @id @default(cuid()) @map("room_id")
   buildingId  String   @map("building_id")
   roomNo      String   @map("room_no")
   capacity    Int
@@ -134,7 +135,7 @@ model Room {
 }
 
 model ScheduleEntry {
-  id              String  @id @default(cuid())
+  id              String  @id @default(cuid()) @map("schedule_entry_id")
   scheduleId      String  @map("schedule_id")
   courseId        String  @map("course_id")
   section         Int

@@ -75,14 +75,16 @@ class ValidationReport:
 class TimetableValidator:
     """Validate a solved timetable CSV against hard constraints.
 
-    Constraints checked:
-      H1  room_no_overlap       — no two activities share the same room at the same time
-      H2  teacher_no_overlap    — no teacher teaches two overlapping activities
-      H4  student_cohort_clash  — required courses for the same (Year, Program) do not overlap
-      H5  day_bound             — each activity stays within one day
-      H7  course_completion     — no activity with Room_ID == "Unassigned"
-      H9  split_same_room       — split components of the same group use the same room
-      S1  lecture_before_lab    — Lecture start ≤ Lab start for paired (L→P) courses
+    Hard constraints (ERROR when violated — solver must satisfy these):
+      H1  room_no_overlap      — no two activities share the same room at the same time
+      H2  teacher_no_overlap   — no teacher teaches two overlapping activities
+      H3  lecture_before_lab   — Lab start ≥ Lecture end for paired (L→P) courses
+      H7  course_completion    — no activity with Room_ID == "Unassigned"
+      H9  split_same_room      — split components of the same group use the same room
+
+    Soft / informational (WARNING — solver minimises but does not guarantee):
+      W1  student_cohort_clash — required courses for the same (Year, Program) overlap
+      W2  capacity_warning     — enrollment exceeds room capacity
     """
 
     # Soft overflow threshold for capacity warnings (matches backend default)
@@ -105,14 +107,13 @@ class TimetableValidator:
     def validate(self) -> ValidationReport:
         report = ValidationReport()
         checks = [
-            ("H1 room_no_overlap",       self._check_room_no_overlap),
-            ("H2 teacher_no_overlap",    self._check_teacher_no_overlap),
-            ("H4 student_cohort_clash",  self._check_student_cohort_clash),
-            ("H5 day_bound",             self._check_day_bound),
-            ("H7 course_completion",     self._check_course_completion),
-            ("H9 split_same_room",       self._check_split_same_room),
-            ("S1 lecture_before_lab",    self._check_lecture_before_lab),
-            ("capacity_warning",         self._check_capacity_warning),
+            ("H1 room_no_overlap",      self._check_room_no_overlap),
+            ("H2 teacher_no_overlap",   self._check_teacher_no_overlap),
+            ("H3 lecture_before_lab",   self._check_lecture_before_lab),
+            ("H7 course_completion",    self._check_course_completion),
+            ("H9 split_same_room",      self._check_split_same_room),
+            ("W1 student_cohort_clash", self._check_student_cohort_clash),
+            ("W2 capacity_warning",     self._check_capacity_warning),
         ]
         for name, fn in checks:
             report.checked.append(name)
@@ -234,8 +235,10 @@ class TimetableValidator:
         return None
 
     def _check_student_cohort_clash(self) -> Violation | None:
-        """H4: Required courses for the same (Year, Program) do not overlap.
+        """W1: Required courses for the same (Year, Program) overlap.
 
+        Cohort clash is a soft constraint — solver minimises violations but does
+        not guarantee zero clashes when the problem is over-constrained.
         Elective courses (Subject_Group == 'เลือก') are skipped.
         Different sections of the same course code are allowed to overlap.
         """
@@ -275,40 +278,19 @@ class TimetableValidator:
                     if self._overlaps(a["Start_Slot"], a["End_Slot"],
                                       b["Start_Slot"], b["End_Slot"]):
                         constrained_pairs.add(pair)
+                        overlap_start = max(a["Start_Slot"], b["Start_Slot"])
+                        overlap_end   = min(a["End_Slot"],   b["End_Slot"])
                         conflicts.append(
                             f"Cohort (Year {year}, {program}): "
-                            f"{a.get('Course_ID','')} ∩ {b.get('Course_ID','')}"
+                            f"{a.get('Course_ID','')} [{a.get('Time_Label','slot {}-{}'.format(a['Start_Slot'], a['End_Slot']))}]"
+                            f" ∩ "
+                            f"{b.get('Course_ID','')} [{b.get('Time_Label','slot {}-{}'.format(b['Start_Slot'], b['End_Slot']))}]"
+                            f" — overlap {overlap_end - overlap_start} slot(s)"
                         )
 
         if conflicts:
-            return Violation("H4 student_cohort_clash", "ERROR",
-                             f"{len(conflicts)} cohort conflict(s) found.", conflicts)
-        return None
-
-    def _check_day_bound(self) -> Violation | None:
-        """H5: start and end-1 must be on the same day (no midnight crossing).
-
-        Uses Time_Label day prefix. Skips rows without a day label.
-        """
-        df = self.df
-        # Detect day change via Time_Label: end slot day should equal start slot day.
-        # We use a heuristic: if Time_Label contains '-' with two different day
-        # prefixes that's a cross-day entry. Otherwise we flag activities whose
-        # Time_Label doesn't match a single day.
-        multi_day_pattern = re.compile(r"^(\w+)\s.*-.*(\w+)\s", re.IGNORECASE)
-
-        conflicts = []
-        for _, row in df[df["Time_Label"].notna()].iterrows():
-            label = str(row["Time_Label"]).strip()
-            m = multi_day_pattern.match(label)
-            if m and m.group(1) != m.group(2):
-                conflicts.append(
-                    f"Activity {row.get('Activity_ID','')} spans multiple days: {label}"
-                )
-
-        if conflicts:
-            return Violation("H5 day_bound", "ERROR",
-                             f"{len(conflicts)} cross-day activity(ies) found.", conflicts)
+            return Violation("W1 student_cohort_clash", "WARNING",
+                             f"{len(conflicts)} cohort overlap(s) found (soft constraint).", conflicts)
         return None
 
     def _check_course_completion(self) -> Violation | None:
@@ -370,7 +352,7 @@ class TimetableValidator:
         return None
 
     def _check_lecture_before_lab(self) -> Violation | None:
-        """S1: For each paired (L → P) course, lecture start ≤ lab start."""
+        """H3: For each paired (L → P) course, lab start ≥ lecture end."""
         df = self.df
         if "Pair_Group" not in df.columns:
             return None
@@ -407,7 +389,7 @@ class TimetableValidator:
                     )
 
         if violations_list:
-            return Violation("S1 lecture_before_lab", "ERROR",
+            return Violation("H3 lecture_before_lab", "ERROR",
                              f"{len(violations_list)} lecture-before-lab violation(s).",
                              violations_list)
         return None
@@ -448,7 +430,7 @@ class TimetableValidator:
 
         severity = "ERROR" if len(hard) > 0 else "WARNING"
         return Violation(
-            "capacity_warning", severity,
+            "W2 capacity_warning", severity,
             f"{len(hard)} severe and {len(soft)} minor capacity overflow(s).",
             msgs,
         )

@@ -40,15 +40,19 @@ class AppConfig:
     #   8. over_capacity   — soft penalty for overflow (mild; hard cap removed)
     #      room_balance    — even room utilisation (low when not chosen as objective)
     #   -  capacity_waste  — tiebreaker only
+    # Normalized weights — calibrated so that (weight × typical_raw) reflects
+    # the intended priority order.  BoolVar constraints (S1-S3) have raw ~2-5,
+    # while span-based constraints (S6-S7) have raw ~50-150, so their weights
+    # are scaled down accordingly.
     weight_cohort_clash: int = 500     # Rank 1  — highest; required courses must not overlap
-    weight_over_capacity: int = 10     # Rank 8  — mild; slight overflow is acceptable
     weight_cross_teaching: int = 200   # Rank 2  — cross-taught sections prefer same day
     weight_split_same_day: int = 150   # Rank 3  — split components prefer same day
     weight_same_room: int = 100        # Rank 4  — same course uses same room across sections
-    weight_room_balance: int = 10      # Rank 9  — low when not chosen as objective
     weight_day_balance: int = 60       # Rank 5  — activities spread across the week
-    weight_teacher_idle: int = 20      # Rank 7  — minimise teacher idle gaps per day
-    weight_day_compact: int = 40       # Rank 6  — compact schedule within each day
+    weight_day_compact: int = 8        # Rank 6  — compact schedule within each day (raw ~75)
+    weight_teacher_idle: int = 1       # Rank 7  — minimise teacher idle gaps per day (raw ~3400)
+    weight_over_capacity: int = 3       # Rank 8  — consolidated term (raw ~139), mild overflow acceptable
+    weight_room_balance: int = 10      # Rank 9  — low when not chosen as objective
     weight_capacity_waste: int = 1     # Tiebreaker — avoid over-sized rooms
 
     # Soft capacity overflow threshold
@@ -56,8 +60,10 @@ class AppConfig:
     # (Previously this was a hard-forbid at 15%; now fully soft at 10%.)
     capacity_soft_overflow_abs: int = 10
     capacity_soft_overflow_ratio: float = 0.10
-    # Soft penalty normalisation scale (percent-like integer)
-    capacity_penalty_scale: int = 100
+    # Soft penalty normalisation scale.
+    # Lower value = less influence on objective from waste/overflow coefficients.
+    # At scale=10, a 50% waste room gets coeff=5 instead of 50.
+    capacity_penalty_scale: int = 10
 
     # Optional test flags
     enable_room_sampling_in_main: bool = False

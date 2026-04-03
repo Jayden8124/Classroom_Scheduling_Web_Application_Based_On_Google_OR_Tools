@@ -398,14 +398,14 @@ class Constraints:
     _WEIGHT_PROFILES: dict[str, dict[str, int]] = {
         "room_balance": {
             "cohort_clash":   500,
-            "over_capacity":   10,
             "cross_teaching": 200,
             "split_same_day": 150,
             "same_room":      100,
-            "room_balance":   300,   # dominant when explicitly chosen
             "day_balance":     60,
-            "teacher_idle":    20,
-            "day_compact":     40,
+            "day_compact":      8,   # normalized for span-based raw ~75
+            "teacher_idle":     1,   # normalized for span-based raw ~3400
+            "over_capacity":    3,
+            "room_balance":   300,   # dominant when explicitly chosen
             "capacity_waste":   1,
         },
     }
@@ -462,22 +462,38 @@ class Constraints:
 
         # ── Over-capacity (tiered) ────────────────────────────────────────────
         over_cap = self._add_over_capacity_penalty()
-        _register("over_capacity", w["over_capacity"], over_cap)
+        if over_cap:
+            total_overcap = self.model.NewIntVar(0, 10_000_000, "total_over_capacity")
+            self.model.Add(total_overcap == sum(over_cap))
+            _register("over_capacity", w["over_capacity"], [total_overcap])
 
         # ── Capacity waste ────────────────────────────────────────────────────
         waste_terms, room_usage_counts, total_activities = self._add_capacity_waste()
-        _register("capacity_waste", w["capacity_waste"], waste_terms)
+        if waste_terms:
+            # รวมเป็น 1 term เพื่อควบคุม scale (raw ~9000 จากหลายร้อย terms)
+            total_waste = self.model.NewIntVar(0, 10_000_000, "total_capacity_waste")
+            self.model.Add(total_waste == sum(waste_terms))
+            _register("capacity_waste", w["capacity_waste"], [total_waste])
 
         # ── Room usage balance ────────────────────────────────────────────────
         balance_terms = self._add_room_balance(room_usage_counts, total_activities)
-        _register("room_balance", w["room_balance"], balance_terms)
+        if balance_terms:
+            _register("room_balance", w["room_balance"], [balance_terms[0]])  # max-min
+            if len(balance_terms) > 1:
+                # deviation weight = 1/10 ของ range weight เพื่อไม่ให้ scale ระเบิด
+                dev_weight = max(1, w["room_balance"] // 10)
+                _register("room_deviation", dev_weight, [balance_terms[1]])
 
         # ── Day balance + compactness ─────────────────────────────────────────
         day_terms = self._add_day_balance_and_compactness()
         if day_terms:
             _register("day_balance", w["day_balance"], [day_terms[0]])
             if len(day_terms) > 1:
-                _register("day_compact", w["day_compact"], day_terms[1:])
+                # รวม span ทุกวันเป็น 1 term เพื่อควบคุม scale
+                total_compact = self.model.NewIntVar(
+                    0, 10_000_000, "total_day_compact")
+                self.model.Add(total_compact == sum(day_terms[1:]))
+                _register("day_compact", w["day_compact"], [total_compact])
 
         # ── Same-room consistency ─────────────────────────────────────────────
         same_room_terms = self._add_same_room_consistency()
@@ -489,7 +505,12 @@ class Constraints:
 
         # ── Teacher idle time ─────────────────────────────────────────────────
         idle_terms = self._add_teacher_idle_time()
-        _register("teacher_idle", w["teacher_idle"], idle_terms)
+        if idle_terms:
+            # รวม span ทุก (อาจารย์, วัน) เป็น 1 term เพื่อควบคุม scale
+            total_idle = self.model.NewIntVar(
+                0, 10_000_000, "total_teacher_idle")
+            self.model.Add(total_idle == sum(idle_terms))
+            _register("teacher_idle", w["teacher_idle"], [total_idle])
 
         # ── Cross-teaching same-day (ไขว้) ───────────────────────────────────
         cross_terms = self._add_cross_teaching_same_day()
@@ -693,7 +714,13 @@ class Constraints:
         return obj_terms
 
     def _add_capacity_waste(self):
-        """โทษการใช้ห้องใหญ่เกินจำเป็น + รวบรวม room usage counts"""
+        """โทษการใช้ห้องใหญ่เกินจำเป็น + รวบรวม room usage counts
+
+        ลงโทษเฉพาะห้องที่ว่างเกิน 30% ของความจุเท่านั้น
+        เช่น นักศึกษา 78 คน ห้อง 80 (waste 2.5%) → ไม่โทษ
+             นักศึกษา 78 คน ห้อง 120 (waste 35%) → โทษ
+        """
+        waste_threshold_ratio = 0.30  # ว่างเกิน 30% ค่อยลงโทษ
         penalty_terms = []
         room_usage_counts = {}
         total_activities = 0
@@ -709,18 +736,35 @@ class Constraints:
                 is_present = act["rooms"][r_id]["is_present"]
                 if capacity > 0 and enrollment > 0 and capacity >= enrollment:
                     waste = capacity - enrollment
-                    coeff = self._scaled_ratio(waste, capacity)
-                    penalty_terms.append(coeff * is_present)
+                    waste_ratio = waste / capacity
+                    if waste_ratio > waste_threshold_ratio:
+                        coeff = self._scaled_ratio(waste, capacity)
+                        penalty_terms.append(coeff * is_present)
                 room_usage_counts.setdefault(r_id, []).append(is_present)
 
         return penalty_terms, room_usage_counts, total_activities
 
     def _add_room_balance(self, room_usage_counts, total_activities) -> list:
-        """ลดความต่างจำนวนครั้งที่ใช้ห้อง (max - min)"""
+        """ลดความต่างจำนวนครั้งที่ใช้ห้อง (max − min + sum of absolute deviations)
+
+        Max-Min จัดการห้องสุดขอบ (ห้องที่ใช้มากสุด/น้อยสุด)
+        Deviation จัดการทุกห้องให้ใกล้ค่าเฉลี่ย
+
+        ส่งออก 2 terms เพื่อรักษา scale ให้สมดุลกับ soft constraints อื่น:
+          [0] max_usage - min_usage   (range)
+          [1] sum(|usage_i - target|) (total deviation — รวมเป็น 1 ตัว)
+        """
         if not self._rooms or total_activities <= 0:
             return []
+
+        num_rooms = len(self._rooms)
+        target = total_activities // num_rooms
+
         max_usage = self.model.NewIntVar(0, total_activities, "max_room_usage")
         min_usage = self.model.NewIntVar(0, total_activities, "min_room_usage")
+
+        abs_diffs = []
+
         for r in self._rooms:
             r_id = r["id"]
             usage_list = room_usage_counts.get(r_id, [])
@@ -729,7 +773,21 @@ class Constraints:
                 self.model.Add(usage == sum(usage_list))
                 self.model.Add(max_usage >= usage)
                 self.model.Add(min_usage <= usage)
-        return [max_usage - min_usage]
+
+                diff = self.model.NewIntVar(-total_activities, total_activities,
+                                           f"room_dev_{r_id}")
+                abs_diff = self.model.NewIntVar(0, total_activities,
+                                               f"room_abs_dev_{r_id}")
+                self.model.Add(diff == usage - target)
+                self.model.AddAbsEquality(abs_diff, diff)
+                abs_diffs.append(abs_diff)
+
+        # รวม deviation ทั้งหมดเป็น 1 IntVar เพื่อไม่ให้จำนวน terms พุ่ง
+        max_total_dev = total_activities * num_rooms
+        total_dev = self.model.NewIntVar(0, max_total_dev, "room_total_deviation")
+        self.model.Add(total_dev == sum(abs_diffs))
+
+        return [max_usage - min_usage, total_dev]
 
     def _add_day_balance_and_compactness(self) -> list:
         """กระจายตารางให้สมดุลทั้งสัปดาห์ + กระชับในแต่ละวัน
