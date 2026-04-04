@@ -880,7 +880,14 @@ export default function TimetablePage() {
   useEffect(() => {
     roomsApi
       .list()
-      .then((res) => setRooms(res.data))
+      .then((res) => {
+        const sorted = [...res.data].sort((a, b) => {
+          const bldg = a.building.localeCompare(b.building);
+          if (bldg !== 0) return bldg;
+          return a.room_no.localeCompare(b.room_no, undefined, { numeric: true });
+        });
+        setRooms(sorted);
+      })
       .catch(() => toast.error("Failed to load rooms"));
   }, []);
 
@@ -1609,8 +1616,6 @@ export default function TimetablePage() {
                     >
                       <Download className="w-4 h-4" /> Export
                     </button>
-                    {/* Auto Map button hidden for screenshots — remove {false &&} to re-enable */}
-                    {false && (
                     <button
                       onClick={handleAutoMap}
                       disabled={isAutoMapping || !fileToken}
@@ -1619,7 +1624,6 @@ export default function TimetablePage() {
                       <Wand2 className="w-4 h-4" />
                       {isAutoMapping ? "Mapping…" : "Auto Map"}
                     </button>
-                    )}
                   </>
                 )}
                 <button
