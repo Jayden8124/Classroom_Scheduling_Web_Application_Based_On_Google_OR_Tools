@@ -205,11 +205,28 @@ To **add a new soft constraint**:
 
 ### Validation
 
-After solving, the validator ([backend/app/solver/validator.py](backend/app/solver/validator.py)) checks the solution against hard and soft constraints:
+The validator ([backend/app/solver/validator.py](backend/app/solver/validator.py)) checks a solved result CSV against hard and soft constraints.
+
+**Run from the command line:**
+
+```bash
+cd backend
+source .venv/bin/activate
+python -m app.solver.validator path/to/result.csv
+```
+
+The result CSV must have columns: `Department`, `Program`, `Year`, `Course ID`, `Subject (English)`, `Type`, `Credit`, `L-P-S`, `Subject Group`, `Teacher`, `Group`, `Pair`, `Day`, `Time`, `Building`, `Room`.
+
+**Exit code:** `0` = all hard constraints pass, `1` = at least one ERROR found.
+
+**Notes:**
+- Room overlaps are checked per **(Building, Room)** — room `201` in `SC08` and `201` in `SC02` are separate rooms.
+- Cross-year deduplicated rows (same course/section shared across year groups with identical day, time, room, and teacher) are automatically skipped in overlap checks.
+- Multi-teacher cells (comma-separated) are exploded so each teacher is checked individually.
 
 | ID | Check | Severity | Description |
 |---|---|---|---|
-| H1 | `room_no_overlap` | ERROR | No two activities share the same room at the same time |
+| H1 | `room_no_overlap` | ERROR | No two activities share the same room (building+room) at the same time |
 | H2 | `teacher_no_overlap` | ERROR | No teacher teaches two overlapping activities |
 | H3 | `lecture_before_lab` | ERROR | Lab start >= Lecture end for paired courses |
 | H7 | `course_completion` | ERROR | No activity left "Unassigned" |

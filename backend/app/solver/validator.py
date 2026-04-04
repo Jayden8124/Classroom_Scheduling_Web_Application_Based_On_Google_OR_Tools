@@ -62,10 +62,10 @@ class ValidationReport:
             lines.append(f"[{v.severity}] {v.constraint}")
             lines.append(f"  {v.message}")
             if v.rows:
-                for r in v.rows[:5]:
+                for r in v.rows[:20]:
                     lines.append(f"    → {r}")
-                if len(v.rows) > 5:
-                    lines.append(f"    … and {len(v.rows) - 5} more")
+                if len(v.rows) > 20:
+                    lines.append(f"    … and {len(v.rows) - 20} more")
             lines.append("")
         return "\n".join(lines)
 
@@ -131,39 +131,86 @@ class TimetableValidator:
 
     # ── Normalisation ─────────────────────────────────────────────────────────
 
+    # Day name → index for converting Day+Time into unique slot numbers
+    _DAY_INDEX = {
+        "monday": 0, "tuesday": 1, "wednesday": 2,
+        "thursday": 3, "friday": 4, "saturday": 5, "sunday": 6,
+    }
+
     def _normalise(self):
         df = self.df
-        # Ensure required columns exist with sensible defaults
-        for col in ["Start_Slot", "End_Slot"]:
-            if col not in df.columns:
-                raise ValueError(f"Missing required column: {col}")
+
+        # ── Detect CSV format and rename columns ────────────────────────
+        # Result CSV from solver uses: "Course ID", "Type", "Day", "Time",
+        #   "Room", "Subject Group", "Pair", "Group", etc.
+        # Legacy format uses: "Start_Slot", "End_Slot", "Room_ID",
+        #   "Activity_Type", "Subject_Group", "Pair_Group", "Course_ID", etc.
+        rename_map = {
+            "Course ID":         "Course_ID",
+            "Subject (English)": "Subject_Eng",
+            "Type":              "Activity_Type",
+            "Subject Group":     "Subject_Group",
+            "Pair":              "Pair_Group",
+            "Room":              "Room_ID",
+            "L-P-S":             "LPS",
+        }
+        df.rename(columns={k: v for k, v in rename_map.items() if k in df.columns},
+                  inplace=True)
+
+        # ── Convert Day + Time → Start_Slot / End_Slot ──────────────────
+        # If Start_Slot already exists (legacy format), skip conversion.
+        if "Start_Slot" not in df.columns:
+            if "Day" not in df.columns or "Time" not in df.columns:
+                raise ValueError("CSV must have either Start_Slot/End_Slot or Day/Time columns")
+            df["Start_Slot"] = -1
+            df["End_Slot"] = -1
+            df["Time_Label"] = ""
+            for idx, row in df.iterrows():
+                day_str = str(row.get("Day", "")).strip()
+                time_str = str(row.get("Time", "")).strip()
+                day_lower = day_str.lower()
+                day_idx = self._DAY_INDEX.get(day_lower, -1)
+                if day_idx < 0 or not time_str or time_str == "nan":
+                    continue
+                # Parse "HH:MM-HH:MM" → minute-based slots offset by day
+                m = re.match(r"(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})", time_str)
+                if m:
+                    start_min = int(m.group(1)) * 60 + int(m.group(2))
+                    end_min   = int(m.group(3)) * 60 + int(m.group(4))
+                    # Unique slot = day_index * 1440 + minutes
+                    df.at[idx, "Start_Slot"] = day_idx * 1440 + start_min
+                    df.at[idx, "End_Slot"]   = day_idx * 1440 + end_min
+                    df.at[idx, "Time_Label"] = f"{day_str} {time_str}"
+
         df["Start_Slot"] = pd.to_numeric(df["Start_Slot"], errors="coerce").fillna(-1).astype(int)
         df["End_Slot"]   = pd.to_numeric(df["End_Slot"],   errors="coerce").fillna(-1).astype(int)
 
-        if "Room_ID" not in df.columns:
-            df["Room_ID"] = ""
-        if "Teacher" not in df.columns:
-            df["Teacher"] = ""
-        if "Activity_Type" not in df.columns:
-            df["Activity_Type"] = ""
-        if "Subject_Group" not in df.columns:
-            df["Subject_Group"] = ""
-        if "Year" not in df.columns:
-            df["Year"] = ""
-        if "Program" not in df.columns:
-            df["Program"] = ""
-        if "Enrollment" not in df.columns:
-            df["Enrollment"] = 0
-        if "Room_Capacity" not in df.columns:
-            df["Room_Capacity"] = 0
-        if "Time_Label" not in df.columns:
-            df["Time_Label"] = ""
+        # ── Fill missing columns with defaults ──────────────────────────
+        for col, default in [
+            ("Room_ID", ""), ("Teacher", ""), ("Activity_Type", ""),
+            ("Subject_Group", ""), ("Year", ""), ("Program", ""),
+            ("Enrollment", 0), ("Room_Capacity", 0), ("Time_Label", ""),
+            ("Subject_Eng", ""), ("Building", ""),
+        ]:
+            if col not in df.columns:
+                df[col] = default
 
         df["Enrollment"]    = pd.to_numeric(df["Enrollment"],    errors="coerce").fillna(0).astype(int)
         df["Room_Capacity"] = pd.to_numeric(df["Room_Capacity"], errors="coerce").fillna(0).astype(int)
 
         # Extract day from Time_Label (e.g. "Monday 09:00-12:00" → "Monday")
         df["_day"] = df["Time_Label"].apply(lambda x: str(x).split()[0] if str(x).strip() else "")
+
+        # ── Compute base course key for cross-year dedup detection ──────
+        # Course_ID format: CODE_SECTION_YEAR (e.g. "05506163_1_Y3")
+        # Base = CODE_SECTION (e.g. "05506163_1") — same base + same
+        # Day/Time/Room/Teacher means it's one physical class shared
+        # across year groups, NOT a real overlap.
+        if "Course_ID" in df.columns:
+            df["_base_course"] = df["Course_ID"].apply(
+                lambda x: "_".join(str(x).split("_")[:2]))
+        else:
+            df["_base_course"] = ""
 
         self.df = df
 
@@ -174,29 +221,72 @@ class TimetableValidator:
 
     # ── Constraint Checks ─────────────────────────────────────────────────────
 
+    # Values that indicate "no real room assigned"
+    _NO_ROOM = {"", "-", "Unassigned", "TimeOnly", "nan"}
+
+    @staticmethod
+    def _is_cross_year_dedup(a: dict, b: dict) -> bool:
+        """True if two rows are the same physical class shared across year groups.
+
+        Cross-year dedup: same base course (CODE_SECTION), same Day, Time,
+        Room, and Teacher — only the Year suffix differs. These are NOT
+        real overlaps.
+        """
+        if a["_base_course"] != b["_base_course"] or not a["_base_course"]:
+            return False
+        return (a.get("Start_Slot") == b.get("Start_Slot")
+                and a.get("End_Slot") == b.get("End_Slot")
+                and a.get("Room_ID", "") == b.get("Room_ID", "")
+                and a.get("Teacher", "") == b.get("Teacher", ""))
+
+    def _fmt_activity(self, row: dict) -> str:
+        """Format an activity row into a readable string."""
+        cid = row.get("Course_ID", "?")
+        name = row.get("Subject_Eng", "")
+        atype = row.get("Activity_Type", "")
+        time_label = row.get("Time_Label", "")
+        if not time_label:
+            s, e = row.get("Start_Slot", -1), row.get("End_Slot", -1)
+            time_label = f"slot {s}-{e}"
+        parts = [cid]
+        if name:
+            parts.append(f'"{name}"')
+        if atype:
+            parts.append(f"({atype})")
+        parts.append(f"[{time_label}]")
+        return " ".join(parts)
+
     def _check_room_no_overlap(self) -> Violation | None:
         """H1: No two activities in the same room at the same time."""
         df = self.df
         scheduled = df[
             (df["Room_ID"].notna()) &
-            (~df["Room_ID"].isin(["", "Unassigned", "TimeOnly"])) &
+            (~df["Room_ID"].isin(self._NO_ROOM)) &
             (df["Start_Slot"] >= 0)
         ].copy()
 
+        # Group by (Building, Room_ID) — same room number in different
+        # buildings are separate physical rooms.
+        scheduled["_room_key"] = scheduled["Building"].astype(str) + "|" + scheduled["Room_ID"].astype(str)
+
         conflicts = []
-        for room_id, grp in scheduled.groupby("Room_ID"):
+        for room_key, grp in scheduled.groupby("_room_key"):
+            building = grp.iloc[0].get("Building", "")
+            room_id = grp.iloc[0].get("Room_ID", "")
+            room_label = f"{building}-{room_id}" if building else room_id
             rows = grp.sort_values("Start_Slot").to_dict("records")
             for i in range(len(rows)):
                 for j in range(i + 1, len(rows)):
                     a, b = rows[i], rows[j]
                     if b["Start_Slot"] >= a["End_Slot"]:
                         break  # sorted, no further overlap possible
+                    if self._is_cross_year_dedup(a, b):
+                        continue
                     if self._overlaps(a["Start_Slot"], a["End_Slot"],
                                       b["Start_Slot"], b["End_Slot"]):
                         conflicts.append(
-                            f"Room {room_id}: {a.get('Course_ID','')} "
-                            f"[{a['Start_Slot']},{a['End_Slot']}) ∩ "
-                            f"{b.get('Course_ID','')} [{b['Start_Slot']},{b['End_Slot']})"
+                            f"Room {room_label}: "
+                            f"{self._fmt_activity(a)} ∩ {self._fmt_activity(b)}"
                         )
 
         if conflicts:
@@ -212,21 +302,36 @@ class TimetableValidator:
             (df["Start_Slot"] >= 0)
         ].copy()
 
+        # Explode multi-teacher cells so each teacher is checked individually
+        # e.g. "อ.A, อ.B" → two rows
+        teacher_rows = []
+        for _, row in scheduled.iterrows():
+            teachers = [t.strip() for t in str(row["Teacher"]).split(",") if t.strip()]
+            for t in teachers:
+                r = row.to_dict()
+                r["_single_teacher"] = t
+                teacher_rows.append(r)
+
         conflicts = []
-        for _, grp in scheduled.groupby("Teacher"):
-            rows = grp.sort_values("Start_Slot").to_dict("records")
+        from collections import defaultdict
+        by_teacher = defaultdict(list)
+        for r in teacher_rows:
+            by_teacher[r["_single_teacher"]].append(r)
+
+        for teacher, rows in by_teacher.items():
+            rows.sort(key=lambda x: x["Start_Slot"])
             for i in range(len(rows)):
                 for j in range(i + 1, len(rows)):
                     a, b = rows[i], rows[j]
                     if b["Start_Slot"] >= a["End_Slot"]:
                         break
+                    if self._is_cross_year_dedup(a, b):
+                        continue
                     if self._overlaps(a["Start_Slot"], a["End_Slot"],
                                       b["Start_Slot"], b["End_Slot"]):
-                        teacher = a.get("Teacher", "")
                         conflicts.append(
-                            f"Teacher {teacher}: {a.get('Course_ID','')} "
-                            f"[{a['Start_Slot']},{a['End_Slot']}) ∩ "
-                            f"{b.get('Course_ID','')} [{b['Start_Slot']},{b['End_Slot']})"
+                            f"Teacher {teacher}: "
+                            f"{self._fmt_activity(a)} ∩ {self._fmt_activity(b)}"
                         )
 
         if conflicts:
@@ -241,6 +346,7 @@ class TimetableValidator:
         not guarantee zero clashes when the problem is over-constrained.
         Elective courses (Subject_Group == 'เลือก') are skipped.
         Different sections of the same course code are allowed to overlap.
+        Cross-year deduped rows are collapsed before checking.
         """
         df = self.df
         required = df[
@@ -250,13 +356,11 @@ class TimetableValidator:
             (df["Start_Slot"] >= 0)
         ].copy()
 
-        if "subject_code" not in required.columns and "Course_ID" in required.columns:
-            # Best-effort: extract code from Course_ID (format: CODE_SECTION_...)
-            required = required.copy()
-            required["_code"] = required.get("subject_code",
-                required["Course_ID"].apply(lambda x: str(x).split("_")[0]))
+        if "Course_ID" in required.columns:
+            required["_code"] = required["Course_ID"].apply(
+                lambda x: str(x).split("_")[0])
         else:
-            required["_code"] = required.get("subject_code", required["Course_ID"])
+            required["_code"] = ""
 
         conflicts = []
         constrained_pairs: set[tuple] = set()
@@ -268,24 +372,23 @@ class TimetableValidator:
                     a, b = rows[i], rows[j]
                     if b["Start_Slot"] >= a["End_Slot"]:
                         break
-                    # Skip same course code (student takes one section)
                     if a["_code"] == b["_code"]:
                         continue
-                    pair = (min(a.get("Activity_ID",""), b.get("Activity_ID","")),
-                            max(a.get("Activity_ID",""), b.get("Activity_ID","")))
+                    if self._is_cross_year_dedup(a, b):
+                        continue
+                    a_id = a.get("Course_ID", "")
+                    b_id = b.get("Course_ID", "")
+                    pair = (min(a_id, b_id), max(a_id, b_id))
                     if pair in constrained_pairs:
                         continue
                     if self._overlaps(a["Start_Slot"], a["End_Slot"],
                                       b["Start_Slot"], b["End_Slot"]):
                         constrained_pairs.add(pair)
-                        overlap_start = max(a["Start_Slot"], b["Start_Slot"])
-                        overlap_end   = min(a["End_Slot"],   b["End_Slot"])
+                        overlap_mins = min(a["End_Slot"], b["End_Slot"]) - max(a["Start_Slot"], b["Start_Slot"])
                         conflicts.append(
                             f"Cohort (Year {year}, {program}): "
-                            f"{a.get('Course_ID','')} [{a.get('Time_Label','slot {}-{}'.format(a['Start_Slot'], a['End_Slot']))}]"
-                            f" ∩ "
-                            f"{b.get('Course_ID','')} [{b.get('Time_Label','slot {}-{}'.format(b['Start_Slot'], b['End_Slot']))}]"
-                            f" — overlap {overlap_end - overlap_start} slot(s)"
+                            f"{self._fmt_activity(a)} ∩ {self._fmt_activity(b)}"
+                            f" — overlap {overlap_mins} min"
                         )
 
         if conflicts:
@@ -294,14 +397,11 @@ class TimetableValidator:
         return None
 
     def _check_course_completion(self) -> Violation | None:
-        """H7: No activity that needs a room has Room_ID == 'Unassigned'."""
+        """H7: No activity that needs a room has Room_ID unassigned."""
         df = self.df
-        unassigned = df[df["Room_ID"] == "Unassigned"]
+        unassigned = df[df["Room_ID"].isin(["Unassigned"])]
         if len(unassigned) > 0:
-            msgs = [
-                f"{row.get('Activity_ID', row.get('Course_ID','?'))}"
-                for _, row in unassigned.iterrows()
-            ]
+            msgs = [self._fmt_activity(row.to_dict()) for _, row in unassigned.iterrows()]
             return Violation("H7 course_completion", "ERROR",
                              f"{len(unassigned)} activity(ies) have no room assigned.",
                              msgs)
@@ -315,12 +415,15 @@ class TimetableValidator:
         """
         df = self.df
         scheduled = df[
-            (~df["Room_ID"].isin(["", "Unassigned", "TimeOnly"])) &
-            (df["Room_ID"].notna())
+            (df["Room_ID"].notna()) &
+            (~df["Room_ID"].isin(self._NO_ROOM))
         ].copy()
 
-        if "Activity_ID" not in scheduled.columns:
-            return None  # can't determine split groups without Activity_ID
+        if "Course_ID" not in scheduled.columns:
+            return None
+
+        # Use Activity_ID if available, otherwise fall back to Course_ID
+        id_col = "Activity_ID" if "Activity_ID" in scheduled.columns else "Course_ID"
 
         conflicts = []
         for course_id, grp in scheduled.groupby("Course_ID"):
@@ -329,14 +432,14 @@ class TimetableValidator:
             rooms = grp["Room_ID"].unique()
             if len(rooms) > 1:
                 # Multiple rooms for activities of same course — check if split
-                act_ids = grp["Activity_ID"].tolist()
-                # Heuristic: split parts share the same base activity id (e.g. _L_0, _L_1)
+                act_ids = grp[id_col].tolist()
+                # Heuristic: split parts share the same base id (e.g. _L_0, _L_1)
                 base_ids = set()
                 for aid in act_ids:
                     base = re.sub(r"_\d+$", "", str(aid))
                     base_ids.add(base)
                 for base in base_ids:
-                    parts = grp[grp["Activity_ID"].apply(
+                    parts = grp[grp[id_col].apply(
                         lambda x: re.sub(r"_\d+$", "", str(x)) == base
                     )]
                     if len(parts) > 1 and len(parts["Room_ID"].unique()) > 1:
@@ -359,7 +462,8 @@ class TimetableValidator:
 
         lectures = df[
             (df["Activity_Type"] == "L") &
-            (df["Pair_Group"].notna()) & (df["Pair_Group"] != "") &
+            (df["Pair_Group"].notna()) &
+            (~df["Pair_Group"].astype(str).isin(["", "nan"])) &
             (df["Start_Slot"] >= 0)
         ]
         labs = df[
@@ -383,9 +487,13 @@ class TimetableValidator:
             ]
             for _, lab in matched_labs.iterrows():
                 if lab["Start_Slot"] < lec["End_Slot"]:
+                    name = lec.get("Subject_Eng", "")
+                    lec_time = lec.get("Time_Label", f"slot {lec['Start_Slot']}-{lec['End_Slot']}")
+                    lab_time = lab.get("Time_Label", f"slot {lab['Start_Slot']}-{lab['End_Slot']}")
                     violations_list.append(
-                        f"{code} year {year}: Lab (sec {pair_section}) starts at "
-                        f"slot {lab['Start_Slot']} before Lecture ends at slot {lec['End_Slot']}"
+                        f"{code} \"{name}\" year {year}: "
+                        f"Lab (sec {pair_section}) [{lab_time}] starts before "
+                        f"Lecture ends [{lec_time}]"
                     )
 
         if violations_list:
@@ -416,16 +524,24 @@ class TimetableValidator:
 
         msgs = []
         for _, row in hard.iterrows():
+            name = row.get("Subject_Eng", "")
+            building = row.get("Building", "")
+            room_label = f"{building}-{row.get('Room_ID','')}" if building else row.get("Room_ID", "")
             msgs.append(
-                f"🔴 {row.get('Course_ID','')} enroll={row['Enrollment']} "
-                f"cap={row['Room_Capacity']} overflow={row['_overflow']} "
-                f"({row['_ratio']:.0%}) room={row.get('Room_ID','')}"
+                f"🔴 {row.get('Course_ID','')} \"{name}\" "
+                f"enroll={row['Enrollment']} cap={row['Room_Capacity']} "
+                f"overflow={row['_overflow']} ({row['_ratio']:.0%}) "
+                f"room={room_label}"
             )
         for _, row in soft.iterrows():
+            name = row.get("Subject_Eng", "")
+            building = row.get("Building", "")
+            room_label = f"{building}-{row.get('Room_ID','')}" if building else row.get("Room_ID", "")
             msgs.append(
-                f"🟠 {row.get('Course_ID','')} enroll={row['Enrollment']} "
-                f"cap={row['Room_Capacity']} overflow={row['_overflow']} "
-                f"({row['_ratio']:.0%}) room={row.get('Room_ID','')}"
+                f"🟠 {row.get('Course_ID','')} \"{name}\" "
+                f"enroll={row['Enrollment']} cap={row['Room_Capacity']} "
+                f"overflow={row['_overflow']} ({row['_ratio']:.0%}) "
+                f"room={room_label}"
             )
 
         severity = "ERROR" if len(hard) > 0 else "WARNING"
