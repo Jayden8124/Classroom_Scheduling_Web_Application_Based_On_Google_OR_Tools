@@ -29,7 +29,12 @@ export const useAuthStore = create<AuthState>()(
     {
       name: "auth-storage",
       partialize: (state) => ({
-        user: state.user,
+        // Strip avatar_url before persisting — base64 data URLs can exceed
+        // localStorage quota (~5 MB). Avatar is re-fetched from /users/me on
+        // app init via initAuth.
+        user: state.user
+          ? { ...state.user, avatar_url: null }
+          : null,
         accessToken: state.accessToken,
       }),
     }

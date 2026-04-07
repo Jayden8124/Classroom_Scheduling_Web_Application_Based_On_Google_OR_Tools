@@ -93,13 +93,13 @@ export default function AccountPage() {
               disabled={avatarLoading}
               className="relative group"
             >
-              <div className="w-20 h-20 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden">
+              <div className="relative w-20 h-20 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden">
                 {avatarUrl ? (
                   <Image
                     src={avatarUrl}
                     alt="avatar"
-                    width={80}
-                    height={80}
+                    fill
+                    sizes="80px"
                     className="object-cover"
                   />
                 ) : (

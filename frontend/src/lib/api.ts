@@ -134,9 +134,7 @@ export const usersApi = {
   uploadAvatar: (file: File) => {
     const form = new FormData();
     form.append("file", file);
-    return api.post<import("@/types").User>("/users/me/avatar", form, {
-      headers: { "Content-Type": "multipart/form-data" },
-    });
+    return api.post<import("@/types").User>("/users/me/avatar", form);
   },
 
   // Admin

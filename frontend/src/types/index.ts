@@ -43,7 +43,13 @@ export interface User {
 export type ScheduleStatus = "PROCESSING" | "COMPLETE" | "FAILED";
 export type ScheduleResult = "FEASIBLE" | "INFEASIBLE" | "UNKNOWN";
 
-export type SolverStatus = "OPTIMAL" | "FEASIBLE" | "INFEASIBLE" | "MODEL_INVALID" | "UNKNOWN" | "ERROR";
+export type SolverStatus =
+  | "OPTIMAL"
+  | "FEASIBLE"
+  | "INFEASIBLE"
+  | "MODEL_INVALID"
+  | "UNKNOWN"
+  | "ERROR";
 
 export interface Schedule {
   id: string;

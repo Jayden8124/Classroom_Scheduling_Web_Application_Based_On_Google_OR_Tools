@@ -1309,20 +1309,20 @@ export default function TimetablePage() {
   // Shared colgroup
   const sharedColgroup = (
     <colgroup>
-      <col className="w-10" /> {/* # */}
-      <col className="w-36" /> {/* Department */}
-      <col className="w-44" /> {/* Program */}
-      <col className="w-14" /> {/* Year */}
-      <col className="w-28" /> {/* Course ID */}
-      <col className="w-[22rem]" /> {/* Subject */}
-      <col className="w-20" /> {/* Type */}
-      <col className="w-28" /> {/* Credit */}
-      <col className="w-16" /> {/* SG */}
-      <col className="w-14" /> {/* Group */}
-      <col className="w-14" /> {/* Pair */}
-      <col className="w-14" /> {/* Enroll */}
-      <col className="w-40" /> {/* Room */}
-      <col className="w-32" /> {/* Option */}
+      <col className="w-10" />
+      <col className="w-36" />
+      <col className="w-44" />
+      <col className="w-14" />
+      <col className="w-28" />
+      <col className="w-[22rem]" />
+      <col className="w-20" />
+      <col className="w-28" />
+      <col className="w-16" />
+      <col className="w-14" />
+      <col className="w-14" />
+      <col className="w-14" />
+      <col className="w-40" />
+      <col className="w-32" />
     </colgroup>
   );
 

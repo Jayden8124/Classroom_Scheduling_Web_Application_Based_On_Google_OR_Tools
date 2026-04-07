@@ -85,13 +85,13 @@ export default function Navbar({ active }: NavbarProps) {
               )}
             >
               {/* Avatar */}
-              <div className="h-8 w-8 rounded-full overflow-hidden bg-white ring-2 ring-white/40 flex items-center justify-center text-primary-600 font-extrabold text-sm flex-shrink-0 shadow-sm">
+              <div className="relative h-8 w-8 rounded-full overflow-hidden bg-white ring-2 ring-white/40 flex items-center justify-center text-primary-600 font-extrabold text-sm flex-shrink-0 shadow-sm">
                 {avatarUrl ? (
                   <Image
                     src={avatarUrl}
                     alt="avatar"
-                    width={32}
-                    height={32}
+                    fill
+                    sizes="32px"
                     className="object-cover"
                   />
                 ) : (

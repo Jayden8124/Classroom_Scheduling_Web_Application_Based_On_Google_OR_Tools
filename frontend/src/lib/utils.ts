@@ -19,6 +19,19 @@ export function getInitials(firstName: string, lastName: string): string {
 
 export function getAvatarUrl(avatarUrl: string | null): string | null {
   if (!avatarUrl) return null;
-  if (avatarUrl.startsWith("http")) return avatarUrl;
-  return `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}${avatarUrl}`;
+  if (
+    avatarUrl.startsWith("http://") ||
+    avatarUrl.startsWith("https://") ||
+    avatarUrl.startsWith("data:") ||
+    avatarUrl.startsWith("blob:")
+  ) {
+    return avatarUrl;
+  }
+  const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+  const path = avatarUrl.startsWith("/") ? avatarUrl : `/${avatarUrl}`;
+  try {
+    return new URL(path, base).toString();
+  } catch {
+    return null;
+  }
 }

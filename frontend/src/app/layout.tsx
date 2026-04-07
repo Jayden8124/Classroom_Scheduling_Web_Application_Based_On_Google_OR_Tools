@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Toaster } from "react-hot-toast";
+import AppToaster from "@/components/app-toaster";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,7 +17,7 @@ export default function RootLayout({
     <html lang="en">
       <body>
         {children}
-        <Toaster
+        {/* <Toaster
           position="top-center"
           toastOptions={{
             duration: 4000,
@@ -45,7 +46,8 @@ export default function RootLayout({
               iconTheme: { primary: "#ef4444", secondary: "#fef2f2" },
             },
           }}
-        />
+        /> */}
+        <AppToaster />
       </body>
     </html>
   );
