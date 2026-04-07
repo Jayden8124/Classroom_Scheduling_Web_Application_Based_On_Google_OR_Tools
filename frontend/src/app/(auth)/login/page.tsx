@@ -24,18 +24,28 @@ export default function LoginPage() {
   const {
     register,
     handleSubmit,
+    setError,
+    resetField,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({ resolver: zodResolver(schema) });
 
   const onSubmit = async (data: FormData) => {
     try {
-      const res = await authApi.login(data);
+      const res = await authApi.login({
+        email: data.email.trim().toLowerCase(),
+        password: data.password,
+      });
       setAccessToken(res.data.access_token);
       setUser(res.data.user);
       toast.success("Welcome back!");
       router.push("/home");
     } catch (err: any) {
-      toast.error(err.response?.data?.detail || "Login failed");
+      const message =
+        err.response?.data?.detail || "Incorrect email or password";
+      setError("root", { type: "manual", message });
+      resetField("password");
+      setFocus("password");
     }
   };
 
@@ -85,6 +95,12 @@ export default function LoginPage() {
             <p className="mt-1 text-xs text-red-500">{errors.password.message}</p>
           )}
         </div>
+
+        {errors.root && (
+          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+            {errors.root.message}
+          </div>
+        )}
 
         <button
           type="submit"

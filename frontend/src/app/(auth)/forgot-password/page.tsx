@@ -23,7 +23,7 @@ export default function ForgotPasswordPage() {
 
   const onSubmit = async (data: FormData) => {
     try {
-      const res = await authApi.forgotPassword(data.email);
+      const res = await authApi.forgotPassword(data.email.trim().toLowerCase());
       toast.success(res.data.message || "Reset link sent!");
     } catch {
       toast.error("Something went wrong. Please try again.");

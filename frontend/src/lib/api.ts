@@ -42,6 +42,13 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    // Don't try to refresh on the auth endpoints themselves — a 401 from
+    // /auth/login means wrong credentials, not an expired session.
+    const url: string = original?.url || "";
+    if (url.includes("/auth/login") || url.includes("/auth/refresh")) {
+      return Promise.reject(error);
+    }
+
     if (isRefreshing) {
       return new Promise<string>((resolve, reject) => {
         failedQueue.push({ resolve, reject });

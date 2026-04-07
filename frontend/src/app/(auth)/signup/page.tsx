@@ -22,7 +22,11 @@ import {
 const schema = z
   .object({
     email: z.string().email("Invalid email address"),
-    password: z.string().min(8, "Password must be at least 8 characters"),
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters")
+      .regex(/[A-Za-z]/, "Password must contain at least one letter")
+      .regex(/\d/, "Password must contain at least one number"),
     confirm_password: z.string(),
     title: z.string().optional(),
     custom_title: z.string().optional(),
@@ -92,7 +96,7 @@ export default function SignUpPage() {
           : (data.title || undefined);
 
       await authApi.register({
-        email: data.email,
+        email: data.email.trim().toLowerCase(),
         password: data.password,
         confirm_password: data.confirm_password,
         title: finalTitle,

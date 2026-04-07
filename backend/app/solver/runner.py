@@ -36,6 +36,7 @@ _solver_lock = threading.Lock()
 # Config factory (no singleton, no interactive input)
 # ---------------------------------------------------------------------------
 
+
 def _make_config(
     courses_file_path: str,
     rooms_csv_path: str,
@@ -50,7 +51,7 @@ def _make_config(
         interactive_exclusions=False,
         time_only_activity_ids=time_only_activity_ids or set(),
         max_time_in_seconds=600.0,
-        num_search_workers=8,
+        num_search_workers=10,
         log_search_progress=True,
     )
 
@@ -63,12 +64,14 @@ def _write_rooms_tmp_csv(rooms_dicts: list[dict]) -> str:
     writer = csv.writer(f)
     writer.writerow(["ชื่ออาคาร", "อาคาร", "ห้อง", "จำนวนที่นั่ง"])
     for r in rooms_dicts:
-        writer.writerow([
-            r.get("building_name", ""),
-            r.get("building", ""),
-            r.get("room_no", ""),
-            r.get("capacity", 0),
-        ])
+        writer.writerow(
+            [
+                r.get("building_name", ""),
+                r.get("building", ""),
+                r.get("room_no", ""),
+                r.get("capacity", 0),
+            ]
+        )
     f.close()
     return f.name
 
@@ -77,12 +80,13 @@ def _write_rooms_tmp_csv(rooms_dicts: list[dict]) -> str:
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _parse_room_id(room_id: str) -> tuple[str, str]:
     """Split 'SC08_323' → ('SC08', '323').  Handles 'SC04_601/3' → ('SC04', '601/3')."""
     idx = room_id.find("_")
     if idx == -1:
         return "", room_id
-    return room_id[:idx], room_id[idx + 1:]
+    return room_id[:idx], room_id[idx + 1 :]
 
 
 def _parse_time_label(time_label: str) -> tuple[str, str]:
@@ -93,7 +97,9 @@ def _parse_time_label(time_label: str) -> tuple[str, str]:
     return time_label, ""
 
 
-def _normalize_special_room(building: str, room_no: str, day: str, time_str: str) -> tuple[str, str]:
+def _normalize_special_room(
+    building: str, room_no: str, day: str, time_str: str
+) -> tuple[str, str]:
     """
     Normalize legacy placeholders such as 'Online' into the app's current
     special-room labels so they are excluded from room utilization and shown
@@ -113,7 +119,8 @@ def _normalize_special_room(building: str, room_no: str, day: str, time_str: str
         return "", "Unscheduled"
 
     is_placeholder = (
-        not building_text and not room_text
+        not building_text
+        and not room_text
         or building_text.lower() in placeholder_values
         or room_text.lower() in placeholder_values
     )
@@ -203,13 +210,15 @@ def _split_long_components(
                 part_slots = base_size + (1 if i < remainder else 0)
                 part_hours = (part_slots * slot_minutes) / 60
                 part_id = f"{comp['id']}_{i+1}"
-                new_components.append({
-                    "id": part_id,
-                    "type": comp.get("type"),
-                    "hours": part_hours,
-                    "duration_slots": part_slots,
-                    "split_group": split_group,
-                })
+                new_components.append(
+                    {
+                        "id": part_id,
+                        "type": comp.get("type"),
+                        "hours": part_hours,
+                        "duration_slots": part_slots,
+                        "split_group": split_group,
+                    }
+                )
                 # Propagate room lock to all sub-components
                 if original_lock:
                     updated_locks[part_id] = original_lock
@@ -220,7 +229,9 @@ def _split_long_components(
 
     if split_count:
         total_comps = sum(len(c.get("components", [])) for c in courses)
-        print(f"[Solver] Split {split_count} long components → {total_comps} total components")
+        print(
+            f"[Solver] Split {split_count} long components → {total_comps} total components"
+        )
 
     return updated_locks
 
@@ -228,6 +239,7 @@ def _split_long_components(
 # ---------------------------------------------------------------------------
 # Teacher overload handler
 # ---------------------------------------------------------------------------
+
 
 def _handle_teacher_overload(
     courses: list[dict],
@@ -266,9 +278,7 @@ def _handle_teacher_overload(
         if total <= capacity:
             return
 
-        sorted_items = sorted(
-            items, key=lambda p: _keep_priority(*p), reverse=True
-        )
+        sorted_items = sorted(items, key=lambda p: _keep_priority(*p), reverse=True)
         kept_slots = 0
         dropped_count = 0
         for course, comp in sorted_items:
@@ -280,28 +290,35 @@ def _handle_teacher_overload(
             else:
                 dropped_comp_ids.add(comp["id"])
                 teachers_str = ", ".join(course.get("teacher_list", []))
-                unscheduled_entries.append({
-                    "course_id": course["id"],
-                    "activity_id": comp["id"],
-                    "subject_eng": str(course.get("ชื่อวิชาภาษาอังกฤษ", "")).strip(),
-                    "teacher": teachers_str,
-                    "department": _pick_text(course, ["ภาควิชา", "Department"]) or "",
-                    "section": course.get("กลุ่มเรียน", ""),
-                    "type": comp.get("type", "L"),
-                    "duration_slots": slots,
-                    "reason": label,
-                    "program": _pick_text(course, ["หลักสูตร", "Program", "program", "สาขา"]),
-                    "year": str(course.get("ชั้นปี", "")).strip() or None,
-                    "credit": _safe_int(course.get("หน่วยกิต")),
-                    "lps": _lps_str(course),
-                    "subject_group": str(course.get("กลุ่มวิชา", "")).strip() or None,
-                    "pair_group": str(course.get("กลุ่มจับคู่", "")).strip() or None,
-                })
+                unscheduled_entries.append(
+                    {
+                        "course_id": course["id"],
+                        "activity_id": comp["id"],
+                        "subject_eng": str(course.get("ชื่อวิชาภาษาอังกฤษ", "")).strip(),
+                        "teacher": teachers_str,
+                        "department": _pick_text(course, ["ภาควิชา", "Department"])
+                        or "",
+                        "section": course.get("กลุ่มเรียน", ""),
+                        "type": comp.get("type", "L"),
+                        "duration_slots": slots,
+                        "reason": label,
+                        "program": _pick_text(
+                            course, ["หลักสูตร", "Program", "program", "สาขา"]
+                        ),
+                        "year": str(course.get("ชั้นปี", "")).strip() or None,
+                        "credit": _safe_int(course.get("หน่วยกิต")),
+                        "lps": _lps_str(course),
+                        "subject_group": str(course.get("กลุ่มวิชา", "")).strip() or None,
+                        "pair_group": str(course.get("กลุ่มจับคู่", "")).strip() or None,
+                    }
+                )
                 dropped_count += 1
 
-        print(f"[Solver] Overload: {label} "
-              f"({total} slots, capacity {capacity}, "
-              f"dropped {dropped_count} activities)")
+        print(
+            f"[Solver] Overload: {label} "
+            f"({total} slots, capacity {capacity}, "
+            f"dropped {dropped_count} activities)"
+        )
 
     # ── 1. Teacher overload ──────────────────────────────────────────────
     teacher_comps: dict[str, list[tuple[dict, dict]]] = {}
@@ -349,21 +366,22 @@ def _handle_teacher_overload(
         per_student = cohort_per_student.get((year, program), {})
         student_load = sum(per_student.values())
         if student_load > num_weekly_slots:
-            _drop_excess(
-                f"Cohort Y{year} {program[:40]}", items, num_weekly_slots
-            )
+            _drop_excess(f"Cohort Y{year} {program[:40]}", items, num_weekly_slots)
         # else: no overload for this cohort (per-student load fits)
 
     # ── 3. Remove dropped components from courses ────────────────────────
     if dropped_comp_ids:
         for course in courses:
             course["components"] = [
-                c for c in course.get("components", [])
+                c
+                for c in course.get("components", [])
                 if c["id"] not in dropped_comp_ids
             ]
         courses[:] = [c for c in courses if c.get("components")]
-        print(f"[Solver] Removed {len(dropped_comp_ids)} unschedulable activities "
-              f"({len(courses)} courses remaining)")
+        print(
+            f"[Solver] Removed {len(dropped_comp_ids)} unschedulable activities "
+            f"({len(courses)} courses remaining)"
+        )
 
     return unscheduled_entries
 
@@ -373,10 +391,19 @@ def _handle_teacher_overload(
 # ---------------------------------------------------------------------------
 
 _REQUIRED_COURSE_COLS = {
-    "ภาควิชา", "หลักสูตร", "ชั้นปี", "กลุ่มวิชา",
-    "รหัสวิชา", "ชื่อวิชาภาษาอังกฤษ", "หน่วยกิต",
-    "L-P-S", "ประเภท", "กลุ่มเรียน", "กลุ่มจับคู่",
-    "อาจารย์ผู้สอน", "ลง",
+    "ภาควิชา",
+    "หลักสูตร",
+    "ชั้นปี",
+    "กลุ่มวิชา",
+    "รหัสวิชา",
+    "ชื่อวิชาภาษาอังกฤษ",
+    "หน่วยกิต",
+    "L-P-S",
+    "ประเภท",
+    "กลุ่มเรียน",
+    "กลุ่มจับคู่",
+    "อาจารย์ผู้สอน",
+    "ลง",
 }
 
 
@@ -400,9 +427,7 @@ def _validate_course_columns(courses_file_path: str) -> None:
 
     missing = _REQUIRED_COURSE_COLS - set(df_check.columns)
     if missing:
-        raise ValueError(
-            f"Missing required columns: {', '.join(sorted(missing))}"
-        )
+        raise ValueError(f"Missing required columns: {', '.join(sorted(missing))}")
 
 
 def _parse_preview_blocking(courses_file_path: str) -> list[dict]:
@@ -424,7 +449,15 @@ def _parse_preview_blocking(courses_file_path: str) -> list[dict]:
         os.unlink(tmp.name)
 
     # "ลง" is the enrollment column used by the constraints module
-    enrollment_cols = ["ลง", "จำนวนนักศึกษา", "จำนวน นศ.", "จำนวน นศ", "Enrollment", "Students", "จำนวน"]
+    enrollment_cols = [
+        "ลง",
+        "จำนวนนักศึกษา",
+        "จำนวน นศ.",
+        "จำนวน นศ",
+        "Enrollment",
+        "Students",
+        "จำนวน",
+    ]
 
     activities: list[dict] = []
     for course in data.get("courses", []):
@@ -461,24 +494,26 @@ def _parse_preview_blocking(courses_file_path: str) -> list[dict]:
         subject_group = str(course.get("กลุ่มวิชา", "")).strip()
 
         for comp in course.get("components", []):
-            activities.append({
-                "activity_id": comp["id"],
-                "course_id": course["id"],
-                "canonical_id": canonical_id,
-                "subject_code": str(course.get("รหัสวิชา", "")).strip(),
-                "department": department,
-                "program": program,
-                "section": str(course.get("กลุ่มเรียน", "")).strip(),
-                "year": str(course.get("ชั้นปี", "")).strip(),
-                "name_eng": str(course.get("ชื่อวิชาภาษาอังกฤษ", "")).strip(),
-                "type": comp.get("type", "L"),
-                "lps": lps,
-                "credit": credit,
-                "subject_group": subject_group,
-                "enrollment": enrollment,
-                "pair_group": pair_group,
-                "teacher": teacher_str,
-            })
+            activities.append(
+                {
+                    "activity_id": comp["id"],
+                    "course_id": course["id"],
+                    "canonical_id": canonical_id,
+                    "subject_code": str(course.get("รหัสวิชา", "")).strip(),
+                    "department": department,
+                    "program": program,
+                    "section": str(course.get("กลุ่มเรียน", "")).strip(),
+                    "year": str(course.get("ชั้นปี", "")).strip(),
+                    "name_eng": str(course.get("ชื่อวิชาภาษาอังกฤษ", "")).strip(),
+                    "type": comp.get("type", "L"),
+                    "lps": lps,
+                    "credit": credit,
+                    "subject_group": subject_group,
+                    "enrollment": enrollment,
+                    "pair_group": pair_group,
+                    "teacher": teacher_str,
+                }
+            )
 
     return activities
 
@@ -493,6 +528,7 @@ async def parse_preview(courses_file_path: str) -> list[dict]:
 # Blocking solver (runs in thread executor)
 # ---------------------------------------------------------------------------
 
+
 def _run_solver_blocking(
     courses_file_path: str,
     rooms_csv_path: str,
@@ -500,7 +536,18 @@ def _run_solver_blocking(
     time_only_activity_ids: set[str] | None = None,
     standing_activity_ids: set[str] | None = None,
     objective: str | None = None,
-) -> tuple[list[dict], str, str, str, float, list[dict], str | None, dict[str, list[dict]], list[dict], float | None]:
+) -> tuple[
+    list[dict],
+    str,
+    str,
+    str,
+    float,
+    list[dict],
+    str | None,
+    dict[str, list[dict]],
+    list[dict],
+    float | None,
+]:
     """
     Runs the CP-SAT solver synchronously.
     Returns (solution_rows, schedule_status, schedule_result,
@@ -523,12 +570,14 @@ def _run_solver_blocking(
             canonical_cohorts: dict[str, list[dict]] = {}
             for course in data.get("courses", []):
                 cid = course.get("canonical_id", course["id"])
-                canonical_cohorts.setdefault(cid, []).append({
-                    "year": str(course.get("ชั้นปี", "")).strip(),
-                    "section": str(course.get("กลุ่มเรียน", "")).strip(),
-                    "program": str(course.get("หลักสูตร", "")).strip(),
-                    "subject_group": str(course.get("กลุ่มวิชา", "")).strip(),
-                })
+                canonical_cohorts.setdefault(cid, []).append(
+                    {
+                        "year": str(course.get("ชั้นปี", "")).strip(),
+                        "section": str(course.get("กลุ่มเรียน", "")).strip(),
+                        "program": str(course.get("หลักสูตร", "")).strip(),
+                        "subject_group": str(course.get("กลุ่มวิชา", "")).strip(),
+                    }
+                )
             data["canonical_cohorts"] = canonical_cohorts
 
             # ── Deduplicate courses by canonical_id ──────────────────────
@@ -541,7 +590,9 @@ def _run_solver_blocking(
             #   - All duplicate rows have the same enrollment → shared class (registrar
             #     recorded the same headcount for all programs) → use max (no double-count)
             #   - Rows have different enrollment → separate headcounts → use sum
-            canonical_dupes: dict[str, list[dict]] = {}  # canonical_id → duplicate courses (excl. kept one)
+            canonical_dupes: dict[str, list[dict]] = (
+                {}
+            )  # canonical_id → duplicate courses (excl. kept one)
             seen_canonical: set[str] = set()
             unique_courses: list[dict] = []
             for course in data.get("courses", []):
@@ -557,7 +608,9 @@ def _run_solver_blocking(
                 kept = next(c for c in unique_courses if c.get("canonical_id") == cid)
                 all_rows = [kept] + dupes
                 try:
-                    enrollments = [int(str(c.get("ลง", 0)).strip() or 0) for c in all_rows]
+                    enrollments = [
+                        int(str(c.get("ลง", 0)).strip() or 0) for c in all_rows
+                    ]
                     if len(set(enrollments)) == 1:
                         # Same number → shared class (registrar counted together) → max
                         merged = max(enrollments)
@@ -570,33 +623,60 @@ def _run_solver_blocking(
 
             dedup_count = len(data.get("courses", [])) - len(unique_courses)
             if dedup_count > 0:
-                print(f"[Solver] Deduplicated {dedup_count} duplicate course rows → "
-                      f"{len(unique_courses)} unique courses for solver.")
+                print(
+                    f"[Solver] Deduplicated {dedup_count} duplicate course rows → "
+                    f"{len(unique_courses)} unique courses for solver."
+                )
             data["courses"] = unique_courses
 
             # Collect standing activity info before removing them from solver
             standing_entries: list[dict] = []
             if standing_ids:
+
                 def _collect_standing(course_list):
                     for course in course_list:
                         for comp in course.get("components", []):
                             if comp["id"] in standing_ids:
                                 teachers = course.get("teacher_list", [])
                                 teacher_str = ", ".join(teachers) if teachers else ""
-                                standing_entries.append({
-                                    "course_id": course["id"],
-                                    "subject_eng": str(course.get("ชื่อวิชาภาษาอังกฤษ", "")).strip(),
-                                    "teacher": teacher_str,
-                                    "department": _pick_text(course, ["ภาควิชา", "Department", "department"]) or "",
-                                    "section": int(str(course.get("กลุ่มเรียน", 1)).strip()) if str(course.get("กลุ่มเรียน", "")).strip().isdigit() else 1,
-                                    "type": comp.get("type", "L"),
-                                    "program": _pick_text(course, ["หลักสูตร", "Program", "program", "สาขา"]),
-                                    "year": str(course.get("ชั้นปี", "")).strip() or None,
-                                    "credit": _safe_int(course.get("หน่วยกิต")),
-                                    "lps": _lps_str(course),
-                                    "subject_group": str(course.get("กลุ่มวิชา", "")).strip() or None,
-                                    "pair_group": str(course.get("กลุ่มจับคู่", "")).strip() or None,
-                                })
+                                standing_entries.append(
+                                    {
+                                        "course_id": course["id"],
+                                        "subject_eng": str(
+                                            course.get("ชื่อวิชาภาษาอังกฤษ", "")
+                                        ).strip(),
+                                        "teacher": teacher_str,
+                                        "department": _pick_text(
+                                            course,
+                                            ["ภาควิชา", "Department", "department"],
+                                        )
+                                        or "",
+                                        "section": (
+                                            int(str(course.get("กลุ่มเรียน", 1)).strip())
+                                            if str(course.get("กลุ่มเรียน", ""))
+                                            .strip()
+                                            .isdigit()
+                                            else 1
+                                        ),
+                                        "type": comp.get("type", "L"),
+                                        "program": _pick_text(
+                                            course,
+                                            ["หลักสูตร", "Program", "program", "สาขา"],
+                                        ),
+                                        "year": str(course.get("ชั้นปี", "")).strip()
+                                        or None,
+                                        "credit": _safe_int(course.get("หน่วยกิต")),
+                                        "lps": _lps_str(course),
+                                        "subject_group": str(
+                                            course.get("กลุ่มวิชา", "")
+                                        ).strip()
+                                        or None,
+                                        "pair_group": str(
+                                            course.get("กลุ่มจับคู่", "")
+                                        ).strip()
+                                        or None,
+                                    }
+                                )
 
                 # Collect from deduplicated courses
                 _collect_standing(data["courses"])
@@ -607,17 +687,29 @@ def _run_solver_blocking(
                 # Remove standing activities from solver processing
                 for course in data["courses"]:
                     course["components"] = [
-                        c for c in course.get("components", [])
+                        c
+                        for c in course.get("components", [])
                         if c["id"] not in standing_ids
                     ]
-                data["courses"] = [
-                    c for c in data["courses"] if c.get("components")
-                ]
-                print(f"[Solver] {len(standing_ids)} standing activities removed from solver. "
-                      f"{len(data['courses'])} courses remaining.")
+                data["courses"] = [c for c in data["courses"] if c.get("components")]
+                print(
+                    f"[Solver] {len(standing_ids)} standing activities removed from solver. "
+                    f"{len(data['courses'])} courses remaining."
+                )
 
             if not data["courses"] or not data["rooms"]:
-                return [], "FAILED", "UNKNOWN", "UNKNOWN", 0.0, standing_entries, "No courses or rooms available", canonical_dupes, [], None
+                return (
+                    [],
+                    "FAILED",
+                    "UNKNOWN",
+                    "UNKNOWN",
+                    0.0,
+                    standing_entries,
+                    "No courses or rooms available",
+                    canonical_dupes,
+                    [],
+                    None,
+                )
 
             # ── Split long components (>3h) into sub-sessions ─────────
             # This happens AFTER standing removal so standing courses
@@ -625,7 +717,9 @@ def _run_solver_blocking(
             # purely internal to the solver.
             slot_minutes = data.get("time_config", {}).get("slot_minutes", 30)
             locked_rooms = _split_long_components(
-                data["courses"], slot_minutes, locked_rooms,
+                data["courses"],
+                slot_minutes,
+                locked_rooms,
             )
 
             # ── Handle teacher overload ───────────────────────────────
@@ -634,7 +728,9 @@ def _run_solver_blocking(
             # unscheduled warnings.
             num_weekly_slots = len(data.get("time_slots", []))
             unscheduled_entries = _handle_teacher_overload(
-                data["courses"], num_weekly_slots, time_only_activity_ids,
+                data["courses"],
+                num_weekly_slots,
+                time_only_activity_ids,
             )
 
             # ── Main Solve: Hard + Soft + Objective ─────────────────────
@@ -645,7 +741,8 @@ def _run_solver_blocking(
 
             tm = TimetableModel(data, config=config, objective=objective)
             model, all_vars = tm.build_model(
-                locked_rooms=locked_rooms, include_soft=True,
+                locked_rooms=locked_rooms,
+                include_soft=True,
                 use_assumptions=False,
             )
             if locked_rooms:
@@ -653,15 +750,20 @@ def _run_solver_blocking(
                     for c_data in all_vars.values():
                         if act_id in c_data["activities"]:
                             act_vars = c_data["activities"][act_id]
-                            if act_vars.get("needs_room", True) and room_id in act_vars["rooms"]:
+                            if (
+                                act_vars.get("needs_room", True)
+                                and room_id in act_vars["rooms"]
+                            ):
                                 model.Add(act_vars["rooms"][room_id]["is_present"] == 1)
                             break
 
             elapsed = time.time() - wall_start
             remaining = TOTAL_WALL_BUDGET - elapsed
             config.max_time_in_seconds = remaining
-            print(f"[Solver] Main solve — {remaining:.0f}s budget, "
-                  f"{config.num_search_workers} threads")
+            print(
+                f"[Solver] Main solve — {remaining:.0f}s budget, "
+                f"{config.num_search_workers} threads"
+            )
 
             solver_obj = TimetableSolver(model, all_vars, data, config=config)
             solver_obj.solve()
@@ -687,18 +789,32 @@ def _run_solver_blocking(
                     gap_pct = round(abs(obj_val - best_bound) / abs(obj_val) * 100, 2)
                 elif status_code == cp_model.OPTIMAL:
                     gap_pct = 0.0
-                return solver_obj.last_solution_rows, "COMPLETE", "FEASIBLE", solver_status_label, total_solve_time, standing_entries, None, canonical_dupes, unscheduled_entries, gap_pct
+                return (
+                    solver_obj.last_solution_rows,
+                    "COMPLETE",
+                    "FEASIBLE",
+                    solver_status_label,
+                    total_solve_time,
+                    standing_entries,
+                    None,
+                    canonical_dupes,
+                    unscheduled_entries,
+                    gap_pct,
+                )
 
             # ── INFEASIBLE → Diagnostic Phase (find WHY) ──────────────
             if status_code == cp_model.INFEASIBLE:
                 diag_budget = 300.0
 
-                print(f"\n[Solver] Diagnostic Phase — identifying cause ({diag_budget:.0f}s, single-thread)...")
+                print(
+                    f"\n[Solver] Diagnostic Phase — identifying cause ({diag_budget:.0f}s, single-thread)..."
+                )
                 config.max_time_in_seconds = diag_budget
 
                 tm_diag = TimetableModel(data, config=config, objective=objective)
                 model_diag, _ = tm_diag.build_model(
-                    locked_rooms=locked_rooms, include_soft=False,
+                    locked_rooms=locked_rooms,
+                    include_soft=False,
                     use_assumptions=True,
                 )
 
@@ -714,20 +830,47 @@ def _run_solver_blocking(
                         for lit in core:
                             var_idx = lit if lit >= 0 else -(lit + 1)
                             try:
-                                var_name = model_diag.Proto().variables[var_idx].name or ""
+                                var_name = (
+                                    model_diag.Proto().variables[var_idx].name or ""
+                                )
                             except (IndexError, AttributeError):
                                 var_name = ""
                             info = details.get(var_name, {})
                             if info:
-                                print(f"  {info.get('type','?')}: {', '.join(str(v) for k, v in info.items() if k != 'type')}")
+                                print(
+                                    f"  {info.get('type','?')}: {', '.join(str(v) for k, v in info.items() if k != 'type')}"
+                                )
 
-                return [], "COMPLETE", "INFEASIBLE", solver_status_label, total_solve_time, standing_entries, None, canonical_dupes, unscheduled_entries, None
+                return (
+                    [],
+                    "COMPLETE",
+                    "INFEASIBLE",
+                    solver_status_label,
+                    total_solve_time,
+                    standing_entries,
+                    None,
+                    canonical_dupes,
+                    unscheduled_entries,
+                    None,
+                )
 
             # ── UNKNOWN → timeout ─────────────────────────────────────
-            return [], "FAILED", "UNKNOWN", solver_status_label, total_solve_time, standing_entries, None, canonical_dupes, unscheduled_entries, None
+            return (
+                [],
+                "FAILED",
+                "UNKNOWN",
+                solver_status_label,
+                total_solve_time,
+                standing_entries,
+                None,
+                canonical_dupes,
+                unscheduled_entries,
+                None,
+            )
 
         except Exception as exc:
             import traceback
+
             tb = traceback.format_exc()
             print(f"[Solver] ERROR: {exc}\n{tb}")
             error_msg = f"{exc.__class__.__name__}: {exc}"
@@ -737,6 +880,7 @@ def _run_solver_blocking(
 # ---------------------------------------------------------------------------
 # Async task (called from FastAPI background tasks)
 # ---------------------------------------------------------------------------
+
 
 async def run_solver_task(
     schedule_id: str,
@@ -774,7 +918,9 @@ async def run_solver_task(
             order=[{"roomNo": "asc"}],
         )
         if not db_rooms:
-            print(f"[Solver] No rooms found in database for user {created_by_id}. Failing schedule.")
+            print(
+                f"[Solver] No rooms found in database for user {created_by_id}. Failing schedule."
+            )
             await db.schedule.update(
                 where={"id": schedule_id},
                 data={
@@ -785,11 +931,17 @@ async def run_solver_task(
             )
             return
 
-        rooms_tmp = _write_rooms_tmp_csv([
-            {"building_name": r.building.name, "building": r.building.code,
-             "room_no": r.roomNo, "capacity": r.capacity}
-            for r in db_rooms
-        ])
+        rooms_tmp = _write_rooms_tmp_csv(
+            [
+                {
+                    "building_name": r.building.name,
+                    "building": r.building.code,
+                    "room_no": r.roomNo,
+                    "capacity": r.capacity,
+                }
+                for r in db_rooms
+            ]
+        )
         rooms_csv = rooms_tmp
         print(f"")
         print(f"========================================")
@@ -800,19 +952,31 @@ async def run_solver_task(
         loop = asyncio.get_event_loop()
         fn = partial(
             _run_solver_blocking,
-            courses_file_path, rooms_csv, locked_rooms,
-            time_only_activity_ids, standing_activity_ids,
+            courses_file_path,
+            rooms_csv,
+            locked_rooms,
+            time_only_activity_ids,
+            standing_activity_ids,
             objective,
         )
-        solution_rows, status_str, result_str, solver_status_label, solve_time, standing_entries, error_message, canonical_dupes, unscheduled_entries, gap_pct = (
-            await loop.run_in_executor(None, fn)
-        )
+        (
+            solution_rows,
+            status_str,
+            result_str,
+            solver_status_label,
+            solve_time,
+            standing_entries,
+            error_message,
+            canonical_dupes,
+            unscheduled_entries,
+            gap_pct,
+        ) = await loop.run_in_executor(None, fn)
 
         completed_at = datetime.now(timezone.utc)
 
         # Build ScheduleEntry dicts from in-memory solution rows
         entries: list[dict] = []
-        for row in (solution_rows or []):
+        for row in solution_rows or []:
             course_id = str(row.get("Course_ID", "")).strip()
             parts = course_id.split("_")
             section = int(parts[1]) if len(parts) >= 2 and parts[1].isdigit() else 1
@@ -837,25 +1001,27 @@ async def run_solver_task(
             raw_credit = str(row.get("Credit", "")).strip()
             credit = _safe_int(raw_credit)
 
-            entries.append({
-                "scheduleId": schedule_id,
-                "courseId": course_id,
-                "section": section,
-                "type": activity_type,
-                "subjectNameEng": subject_eng,
-                "teacherName": teacher,
-                "department": csv_dept or department or "",
-                "program": str(row.get("Program", "")).strip() or None,
-                "year": str(row.get("Year", "")).strip() or None,
-                "credit": credit,
-                "lps": str(row.get("L-P-S", "")).strip() or None,
-                "subjectGroup": str(row.get("Subject_Group", "")).strip() or None,
-                "pairGroup": str(row.get("Pair_Group", "")).strip() or None,
-                "day": day,
-                "time": time_str,
-                "building": building,
-                "room": room_no,
-            })
+            entries.append(
+                {
+                    "scheduleId": schedule_id,
+                    "courseId": course_id,
+                    "section": section,
+                    "type": activity_type,
+                    "subjectNameEng": subject_eng,
+                    "teacherName": teacher,
+                    "department": csv_dept or department or "",
+                    "program": str(row.get("Program", "")).strip() or None,
+                    "year": str(row.get("Year", "")).strip() or None,
+                    "credit": credit,
+                    "lps": str(row.get("L-P-S", "")).strip() or None,
+                    "subjectGroup": str(row.get("Subject_Group", "")).strip() or None,
+                    "pairGroup": str(row.get("Pair_Group", "")).strip() or None,
+                    "day": day,
+                    "time": time_str,
+                    "building": building,
+                    "room": room_no,
+                }
+            )
 
         # ── Expand deduplicated entries ─────────────────────────────
         # Courses that share the same canonical_id (e.g., same subject
@@ -866,79 +1032,110 @@ async def run_solver_task(
             expanded: list[dict] = []
             for entry in entries:
                 cid_parts = entry["courseId"].split("_Y")
-                canonical_id = cid_parts[0] if len(cid_parts) >= 2 else entry["courseId"]
+                canonical_id = (
+                    cid_parts[0] if len(cid_parts) >= 2 else entry["courseId"]
+                )
                 dupes = canonical_dupes.get(canonical_id, [])
                 for dup_course in dupes:
                     dup_id = dup_course["id"]
                     dup_parts = dup_id.split("_")
-                    dup_section = int(dup_parts[1]) if len(dup_parts) >= 2 and dup_parts[1].isdigit() else entry["section"]
-                    dup_dept = _pick_text(dup_course, ["ภาควิชา", "Department", "department"]) or entry["department"]
-                    dup_name = str(dup_course.get("ชื่อวิชาภาษาอังกฤษ", "")).strip() or entry["subjectNameEng"]
+                    dup_section = (
+                        int(dup_parts[1])
+                        if len(dup_parts) >= 2 and dup_parts[1].isdigit()
+                        else entry["section"]
+                    )
+                    dup_dept = (
+                        _pick_text(dup_course, ["ภาควิชา", "Department", "department"])
+                        or entry["department"]
+                    )
+                    dup_name = (
+                        str(dup_course.get("ชื่อวิชาภาษาอังกฤษ", "")).strip()
+                        or entry["subjectNameEng"]
+                    )
                     dup_teachers = dup_course.get("teacher_list", [])
-                    dup_teacher = ", ".join(dup_teachers) if dup_teachers else entry["teacherName"]
-                    expanded.append({
-                        **entry,
-                        "courseId": dup_id,
-                        "section": dup_section,
-                        "subjectNameEng": dup_name,
-                        "teacherName": dup_teacher,
-                        "department": dup_dept,
-                        "program": _pick_text(dup_course, ["หลักสูตร", "Program", "program", "สาขา"]) or entry.get("program"),
-                        "year": str(dup_course.get("ชั้นปี", "")).strip() or entry.get("year"),
-                        "credit": _safe_int(dup_course.get("หน่วยกิต")) or entry.get("credit"),
-                        "lps": _lps_str(dup_course) or entry.get("lps"),
-                        "subjectGroup": str(dup_course.get("กลุ่มวิชา", "")).strip() or entry.get("subjectGroup"),
-                        "pairGroup": str(dup_course.get("กลุ่มจับคู่", "")).strip() or entry.get("pairGroup"),
-                    })
+                    dup_teacher = (
+                        ", ".join(dup_teachers)
+                        if dup_teachers
+                        else entry["teacherName"]
+                    )
+                    expanded.append(
+                        {
+                            **entry,
+                            "courseId": dup_id,
+                            "section": dup_section,
+                            "subjectNameEng": dup_name,
+                            "teacherName": dup_teacher,
+                            "department": dup_dept,
+                            "program": _pick_text(
+                                dup_course, ["หลักสูตร", "Program", "program", "สาขา"]
+                            )
+                            or entry.get("program"),
+                            "year": str(dup_course.get("ชั้นปี", "")).strip()
+                            or entry.get("year"),
+                            "credit": _safe_int(dup_course.get("หน่วยกิต"))
+                            or entry.get("credit"),
+                            "lps": _lps_str(dup_course) or entry.get("lps"),
+                            "subjectGroup": str(dup_course.get("กลุ่มวิชา", "")).strip()
+                            or entry.get("subjectGroup"),
+                            "pairGroup": str(dup_course.get("กลุ่มจับคู่", "")).strip()
+                            or entry.get("pairGroup"),
+                        }
+                    )
             if expanded:
                 entries.extend(expanded)
-                print(f"[Solver] Expanded {len(expanded)} duplicate entries from {len(canonical_dupes)} canonical groups.")
+                print(
+                    f"[Solver] Expanded {len(expanded)} duplicate entries from {len(canonical_dupes)} canonical groups."
+                )
 
         # Add standing entries (no room, no time — appear in final output)
         for se in standing_entries:
-            entries.append({
-                "scheduleId": schedule_id,
-                "courseId": se["course_id"],
-                "section": se["section"],
-                "type": se["type"],
-                "subjectNameEng": se["subject_eng"],
-                "teacherName": se["teacher"],
-                "department": se["department"] or department or "",
-                "program": se.get("program"),
-                "year": se.get("year"),
-                "credit": se.get("credit"),
-                "lps": se.get("lps"),
-                "subjectGroup": se.get("subject_group"),
-                "pairGroup": se.get("pair_group"),
-                "day": "",
-                "time": "",
-                "building": "",
-                "room": "Standing",
-            })
+            entries.append(
+                {
+                    "scheduleId": schedule_id,
+                    "courseId": se["course_id"],
+                    "section": se["section"],
+                    "type": se["type"],
+                    "subjectNameEng": se["subject_eng"],
+                    "teacherName": se["teacher"],
+                    "department": se["department"] or department or "",
+                    "program": se.get("program"),
+                    "year": se.get("year"),
+                    "credit": se.get("credit"),
+                    "lps": se.get("lps"),
+                    "subjectGroup": se.get("subject_group"),
+                    "pairGroup": se.get("pair_group"),
+                    "day": "",
+                    "time": "",
+                    "building": "",
+                    "room": "Standing",
+                }
+            )
 
         # Add unscheduled entries (teacher overload — warn admin)
         for ue in unscheduled_entries:
             section_raw = str(ue.get("section", "1")).strip()
             section_val = int(section_raw) if section_raw.isdigit() else 1
-            entries.append({
-                "scheduleId": schedule_id,
-                "courseId": ue["course_id"],
-                "section": section_val,
-                "type": ue["type"],
-                "subjectNameEng": ue["subject_eng"],
-                "teacherName": ue["teacher"],
-                "department": ue["department"] or department or "",
-                "program": ue.get("program"),
-                "year": ue.get("year"),
-                "credit": ue.get("credit"),
-                "lps": ue.get("lps"),
-                "subjectGroup": ue.get("subject_group"),
-                "pairGroup": ue.get("pair_group"),
-                "day": "",
-                "time": "",
-                "building": "",
-                "room": "Unscheduled",
-            })
+            entries.append(
+                {
+                    "scheduleId": schedule_id,
+                    "courseId": ue["course_id"],
+                    "section": section_val,
+                    "type": ue["type"],
+                    "subjectNameEng": ue["subject_eng"],
+                    "teacherName": ue["teacher"],
+                    "department": ue["department"] or department or "",
+                    "program": ue.get("program"),
+                    "year": ue.get("year"),
+                    "credit": ue.get("credit"),
+                    "lps": ue.get("lps"),
+                    "subjectGroup": ue.get("subject_group"),
+                    "pairGroup": ue.get("pair_group"),
+                    "day": "",
+                    "time": "",
+                    "building": "",
+                    "room": "Unscheduled",
+                }
+            )
 
         # Update schedule status/result + timing
         update_data: dict = {
@@ -960,11 +1157,14 @@ async def run_solver_task(
         if entries:
             await db.scheduleentry.create_many(data=entries)
 
-        print(f"[Solver] schedule={schedule_id} status={status_str} result={result_str} "
-              f"solver={solver_status_label} time={solve_time:.1f}s entries={len(entries)}")
+        print(
+            f"[Solver] schedule={schedule_id} status={status_str} result={result_str} "
+            f"solver={solver_status_label} time={solve_time:.1f}s entries={len(entries)}"
+        )
 
     except Exception as exc:
         import traceback
+
         tb = traceback.format_exc()
         print(f"[Solver] Task error for schedule {schedule_id}: {exc}\n{tb}")
         error_msg = f"{exc.__class__.__name__}: {exc}"

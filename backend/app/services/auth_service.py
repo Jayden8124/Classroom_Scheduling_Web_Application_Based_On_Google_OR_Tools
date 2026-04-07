@@ -1,8 +1,28 @@
+import re
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
 from prisma import Prisma
 from prisma.enums import Role
+
+
+def _normalize_email(email: str) -> str:
+    """Lowercase + strip so emails are unique regardless of letter case."""
+    return (email or "").strip().lower()
+
+
+def _validate_password_strength(password: str) -> None:
+    """Enforce: at least 8 chars, must contain a letter and a digit."""
+    if len(password) < 8:
+        raise HTTPException(
+            status_code=400,
+            detail="Password must be at least 8 characters",
+        )
+    if not re.search(r"[A-Za-z]", password) or not re.search(r"\d", password):
+        raise HTTPException(
+            status_code=400,
+            detail="Password must contain both letters and numbers",
+        )
 
 from app.schemas.auth import (
     ChangePasswordRequest,
@@ -24,17 +44,17 @@ async def register_user(data: RegisterRequest, db: Prisma):
     if data.password != data.confirm_password:
         raise HTTPException(status_code=400, detail="Passwords do not match")
 
-    if len(data.password) < 8:
-        raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
+    _validate_password_strength(data.password)
 
-    existing = await db.user.find_unique(where={"email": data.email})
+    email = _normalize_email(data.email)
+    existing = await db.user.find_unique(where={"email": email})
     if existing:
         raise HTTPException(status_code=409, detail="Email already registered")
 
     assigned_role = Role.ADMIN if data.role == "ADMIN" else Role.USER
     user = await db.user.create(
         data={
-            "email": data.email,
+            "email": email,
             "passwordHash": hash_password(data.password),
             "title": data.title,
             "firstName": data.first_name,
@@ -48,7 +68,7 @@ async def register_user(data: RegisterRequest, db: Prisma):
 
 
 async def login_user(data: LoginRequest, db: Prisma):
-    user = await db.user.find_unique(where={"email": data.email})
+    user = await db.user.find_unique(where={"email": _normalize_email(data.email)})
 
     if not user or not verify_password(data.password, user.passwordHash):
         raise HTTPException(
@@ -124,7 +144,7 @@ async def logout_user(refresh_token: str | None, db: Prisma):
 
 
 async def forgot_password(data: ForgotPasswordRequest, db: Prisma):
-    user = await db.user.find_unique(where={"email": data.email})
+    user = await db.user.find_unique(where={"email": _normalize_email(data.email)})
 
     # Always return success to prevent email enumeration
     if not user:
@@ -147,8 +167,7 @@ async def reset_password(data: ResetPasswordRequest, db: Prisma):
     if data.new_password != data.confirm_password:
         raise HTTPException(status_code=400, detail="Passwords do not match")
 
-    if len(data.new_password) < 8:
-        raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
+    _validate_password_strength(data.new_password)
 
     record = await db.passwordresettoken.find_unique(where={"token": data.token})
     if not record or record.used:
@@ -172,8 +191,7 @@ async def change_password(user_id: str, data: ChangePasswordRequest, db: Prisma)
     if data.new_password != data.confirm_password:
         raise HTTPException(status_code=400, detail="Passwords do not match")
 
-    if len(data.new_password) < 8:
-        raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
+    _validate_password_strength(data.new_password)
 
     await db.user.update(
         where={"id": user_id},
