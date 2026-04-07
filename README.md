@@ -273,7 +273,26 @@ Activities are auto-classified via `auto_map_service.py` using the reference CSV
 
 ## Quick Start
 
-### 1. Clone and configure environment
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/Jayden8124/Classroom_Scheduling_Web_Application_Based_On_Google_OR_Tools.git
+cd Classroom_Scheduling_Web_Application_Based_On_Google_OR_Tools
+```
+
+After cloning, the project root contains three things you will work with:
+
+- `docker-compose.yml` — starts PostgreSQL
+- `backend/` — FastAPI + OR-Tools solver (Python)
+- `frontend/` — Next.js app (TypeScript)
+
+You will need **three terminal windows** open at the same time (one for the database, one for the backend, one for the frontend).
+
+---
+
+### 2. Configure environment files
+
+From the project root:
 
 ```bash
 # Copy env files
@@ -288,9 +307,13 @@ Edit `backend/.env` — at minimum replace `SECRET_KEY` with a secure random val
 openssl rand -hex 32
 ```
 
+Paste the generated string into `SECRET_KEY=` inside `backend/.env`.
+
 ---
 
-### 2. Start the Database (Docker)
+### 3. Start the Database (Docker)
+
+Make sure Docker Desktop is running, then from the **project root**:
 
 ```bash
 docker compose up -d
@@ -318,7 +341,9 @@ docker compose down -v
 
 ---
 
-### 3. Set up and run the Backend
+### 4. Set up and run the Backend
+
+Open a **new terminal** at the project root, then:
 
 ```bash
 cd backend
@@ -345,7 +370,9 @@ API docs available at: **http://localhost:8000/docs**
 
 ---
 
-### 4. Set up and run the Frontend
+### 5. Set up and run the Frontend
+
+Open **another new terminal** at the project root, then:
 
 ```bash
 cd frontend
@@ -358,6 +385,30 @@ npm run dev
 ```
 
 App available at: **http://localhost:3000**
+
+---
+
+### 6. Verify everything is running
+
+You should now have three services up:
+
+| Service  | Where it runs                  | Check                              |
+|----------|--------------------------------|------------------------------------|
+| Database | Docker (`localhost:5432`)      | `docker compose ps`                |
+| Backend  | Terminal 2 (`localhost:8000`)  | Open http://localhost:8000/docs    |
+| Frontend | Terminal 3 (`localhost:3000`)  | Open http://localhost:3000         |
+
+Then continue to [Creating the First Admin Account](#creating-the-first-admin-account) below to promote your first user to admin.
+
+---
+
+### Troubleshooting
+
+- **`docker compose up -d` fails** — make sure Docker Desktop is running and ports `5432` is not already in use.
+- **`prisma migrate dev` fails with connection error** — the database container is not up yet. Run `docker compose ps` and wait for it to become healthy.
+- **`ModuleNotFoundError` when running uvicorn** — your virtualenv is not activated. Re-run `source .venv/bin/activate` inside `backend/`.
+- **Frontend cannot reach backend** — confirm `frontend/.env.local` points to `http://localhost:8000` and that the backend terminal is still running.
+- **`SECRET_KEY` errors on backend startup** — you forgot to fill in `backend/.env`. Generate one with `openssl rand -hex 32`.
 
 ---
 
