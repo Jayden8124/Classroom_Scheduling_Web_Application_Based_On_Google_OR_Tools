@@ -12,6 +12,7 @@ import os
 import tempfile
 import threading
 import time
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -43,16 +44,15 @@ def _make_config(
     time_only_activity_ids: set[str] | None = None,
 ) -> AppConfig:
     courses_path = Path(courses_file_path)
-    return AppConfig(
+    base = ConfigSingleton.get()
+    return replace(
+        base,
         project_root=str(courses_path.parent),
         data_dir=str(courses_path.parent),
         courses_file=courses_path.name,
         rooms_file=rooms_csv_path,
         interactive_exclusions=False,
         time_only_activity_ids=time_only_activity_ids or set(),
-        max_time_in_seconds=600.0,
-        num_search_workers=10,
-        log_search_progress=True,
     )
 
 

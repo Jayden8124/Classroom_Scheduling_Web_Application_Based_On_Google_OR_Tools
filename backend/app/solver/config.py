@@ -20,7 +20,7 @@ class AppConfig:
 
     # Solver behavior
     max_time_in_seconds: float = 600.0
-    num_search_workers: int = 8
+    num_search_workers: int = 10
     log_search_progress: bool = True
     relative_gap_limit: float = 0.03
 
@@ -53,6 +53,7 @@ class AppConfig:
     weight_teacher_idle: int = 1       # Rank 7  — minimise teacher idle gaps per day (raw ~3400)
     weight_over_capacity: int = 3       # Rank 8  — consolidated term (raw ~139), mild overflow acceptable
     weight_room_balance: int = 10      # Rank 9  — low when not chosen as objective
+    weight_room_balance_primary: int = 300  # Used when objective="room_balance" → boost to dominate
     weight_capacity_waste: int = 1     # Tiebreaker — avoid over-sized rooms
 
     # Soft capacity overflow threshold

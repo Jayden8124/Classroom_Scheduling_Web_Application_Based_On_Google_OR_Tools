@@ -392,34 +392,18 @@ class Constraints:
     #  Soft Constraints
     # =====================================================================
 
-    # ── Weight profiles ───────────────────────────────────────────────────────
-    # "room_balance" objective → room utilisation dominates everything else.
+    # ── Weight resolution ────────────────────────────────────────────────────
+    # All weights come from config.py (single source of truth).
+    # "room_balance" objective → boost room_balance weight via config field.
     # Default (None / any other value) → priority order as documented in config.py.
-    _WEIGHT_PROFILES: dict[str, dict[str, int]] = {
-        "room_balance": {
-            "cohort_clash":   500,
-            "cross_teaching": 200,
-            "split_same_day": 150,
-            "same_room":      100,
-            "day_balance":     60,
-            "day_compact":      8,   # normalized for span-based raw ~75
-            "teacher_idle":     1,   # normalized for span-based raw ~3400
-            "over_capacity":    3,
-            "room_balance":   300,   # dominant when explicitly chosen
-            "capacity_waste":   1,
-        },
-    }
 
     def _resolve_weights(self, objective: str | None) -> dict[str, int]:
         """Return the weight dict for the given objective key.
 
-        Falls back to config defaults (balanced profile) for any unknown key.
+        All values come from config.  When objective is "room_balance",
+        the room_balance weight is boosted via ``weight_room_balance_primary``.
         """
-        key = (objective or "").strip().lower().replace(" ", "_")
-        if key in self._WEIGHT_PROFILES:
-            return self._WEIGHT_PROFILES[key]
-        # Default balanced profile — values come from config
-        return {
+        weights = {
             "cohort_clash":   self.config.weight_cohort_clash,
             "over_capacity":  self.config.weight_over_capacity,
             "cross_teaching": self.config.weight_cross_teaching,
@@ -431,6 +415,10 @@ class Constraints:
             "day_compact":    self.config.weight_day_compact,
             "capacity_waste": self.config.weight_capacity_waste,
         }
+        key = (objective or "").strip().lower().replace(" ", "_")
+        if key == "room_balance":
+            weights["room_balance"] = self.config.weight_room_balance_primary
+        return weights
 
     def add_soft_constraints(self, objective: str | None = None):
         """Build all soft constraints and minimise the weighted sum of penalty terms.
